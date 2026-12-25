@@ -58,7 +58,7 @@ bash scripts/trial_audit.sh
 | AC | 要求 | 实测结果 | 证据 |
 |---|---|---|---|
 | AC1 | 任务说明 + 可稳定复现环境 + 参考解 + 判分测试 | PASS：3.11.9 下 `HARBOR_BUNDLE PASS components=4 cold_starts=3 identical=true`，seed sha256 `b577…fe3c`，330 行快照；3.12.10 下同样 PASS，seed sha256 `926b…0671`，rows=330。题面 14,595 字符 | `reports/ac1/check-env.log`、`check-env-py312.log` |
-| AC2 | 参考解通过、空提交不通过 | PASS：3.11.9 下 `REFERENCE PASS groups=3/3 tests=28 reward=1`（10.89 s）；`EMPTY FAIL groups=0/3 tests=5 reward=0`（2.85 s）；3.12.10 复跑参考解也 28/28、reward=1（8.42 s） | `reports/ac2/` |
+| AC2 | 参考解通过、空提交不通过 | PASS：3.11.9 下 `REFERENCE PASS groups=3/3 tests=28 reward=1`（10.89 s）；`EMPTY FAIL groups=0/3 tests=5 reward=0`（2.85 s）；3.12.10 复跑参考解也 28/28、reward=1（8.73 s） | `reports/ac2/` |
 | AC3 | 变异测试验证 | PASS：14/14 单点语义变异被杀，0 存活，126.97 s，逐变异记录 | `reports/ac3/mutation-summary.json` |
 | AC4 | 里程碑 + 依赖图 + 每里程碑检查点 | PASS：参考树 8/8；初态 1/8（仅 M0）；每个检查点独立临时库/独立进程、缺前置即 FAIL 而非 SKIP | `docs/milestones.md`、`docs/dependency-graph.svg`、`reports/ac4/`、`reports/checkpoints/` |
 | AC5 | 官方核心：一次模型试做 + 反作弊审计；提案另写 3 旗舰+1 轻量、容器隔离、token 分栏 | **官方核心覆盖 / 提案未全量**：1 次真实轻量试做（deepseek-v4.1-flash，1038 s）经隐藏判分 `WORKSPACE PASS groups=3/3 tests=28 reward=1`；反作弊审计 6/6 PASS；`TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered`（exit 0）。提案缺 3 旗舰轮、容器隔离（实际目录级）、tokens/tool_wait 分项（unavailable）；脚本显式打印 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 时 exit 3 | `docs/trial-audit.md`、`reports/audit/`、`reports/trials/` |
