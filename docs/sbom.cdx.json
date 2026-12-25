@@ -1,0 +1,150 @@
+{
+ "bomFormat": "CycloneDX",
+ "specVersion": "1.5",
+ "version": 1,
+ "serialNumber": "urn:uuid:04b51088-1652-4d82-814e-8473924dd48f",
+ "metadata": {
+  "timestamp": "2026-12-25T14:05:00Z",
+  "tools": {
+   "components": [
+    {
+     "type": "application",
+     "name": "alpineforge-manifest-writer",
+     "version": "1.0"
+    }
+   ]
+  },
+  "supplier": {
+   "name": "AlpineForge"
+  },
+  "component": {
+   "type": "application",
+   "bom-ref": "velapay-ledger-migration@1.0",
+   "name": "velapay-ledger-migration",
+   "version": "1.0",
+   "licenses": [
+    {
+     "license": {
+      "id": "Apache-2.0"
+     }
+    }
+   ]
+  },
+  "properties": [
+   {
+    "name": "order",
+    "value": "16786"
+   },
+   {
+    "name": "author",
+    "value": "AlpineForge"
+   },
+   {
+    "name": "ai-training",
+    "value": "permitted under Apache-2.0 by the copyright holder; modification and redistribution permitted"
+   }
+  ]
+ },
+ "components": [
+  {
+   "type": "framework",
+   "bom-ref": "cpython@3.11.9",
+   "name": "CPython",
+   "version": "3.11.9",
+   "licenses": [
+    {
+     "license": {
+      "id": "PSF-2.0"
+     }
+    }
+   ],
+   "scope": "optional",
+   "properties": [
+    {
+     "name": "role",
+     "value": "host runtime used for measured runs; not vendored"
+    }
+   ]
+  },
+  {
+   "type": "framework",
+   "bom-ref": "sqlite@3.45.1",
+   "name": "SQLite",
+   "version": "3.45.1",
+   "licenses": [
+    {
+     "license": {
+      "name": "Public Domain"
+     }
+    }
+   ],
+   "scope": "optional",
+   "properties": [
+    {
+     "name": "role",
+     "value": "embedded via Python stdlib sqlite3; not vendored"
+    }
+   ]
+  },
+  {
+   "type": "container",
+   "bom-ref": "python:3.12-slim",
+   "name": "python:3.12-slim",
+   "version": "3.12-slim",
+   "licenses": [
+    {
+     "license": {
+      "id": "PSF-2.0"
+     }
+    }
+   ],
+   "scope": "optional",
+   "properties": [
+    {
+     "name": "role",
+     "value": "Dockerfile base image; not pulled or built locally"
+    }
+   ]
+  },
+  {
+   "type": "library",
+   "bom-ref": "unittest-stdlib",
+   "name": "unittest",
+   "version": "stdlib-3.11.9",
+   "licenses": [
+    {
+     "license": {
+      "id": "PSF-2.0"
+     }
+    }
+   ],
+   "scope": "optional",
+   "properties": [
+    {
+     "name": "role",
+     "value": "test runner; stdlib, not vendored"
+    }
+   ]
+  }
+ ],
+ "dependencies": [
+  {
+   "ref": "velapay-ledger-migration@1.0",
+   "dependsOn": [
+    "cpython@3.11.9",
+    "sqlite@3.45.1",
+    "unittest-stdlib"
+   ]
+  }
+ ],
+ "properties": [
+  {
+   "name": "vendored-third-party-files",
+   "value": "0"
+  },
+  {
+   "name": "note",
+   "value": "Only original files and the unmodified Apache-2.0 LICENSE are shipped. reports/ evidence is excluded from the SBOM because it is regenerated."
+  }
+ ]
+}

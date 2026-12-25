@@ -1,0 +1,42 @@
+{
+  "candidate": "E:\\Temp\\velapay-grade-32jhp5s5\\tree",
+  "expectation_met": true,
+  "expected": "fail",
+  "groups": {
+    "contract": {
+      "exit_code": 1,
+      "output_tail": "setUpClass (tests.test_contract.MigratedContractTests) ... ERROR\n\n======================================================================\nERROR: setUpClass (tests.test_contract.MigratedContractTests)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_contract.py\", line 35, in setUpClass\n    assert code == 0 and out and out.get(\"ok\"), (code, so, se)\n           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: (2, '', \"usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\\n\")\n\n----------------------------------------------------------------------\nRan 0 tests in 0.527s\n\nFAILED (errors=1)\n",
+      "passed": false,
+      "seconds": 0.66,
+      "tests": 0
+    },
+    "invariants": {
+      "exit_code": 1,
+      "output_tail": "setUpClass (tests.test_invariants.PipelineInvariants) ... ERROR\n\n======================================================================\nERROR: setUpClass (tests.test_invariants.PipelineInvariants)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_invariants.py\", line 27, in setUpClass\n    assert code == 0 and out[\"ok\"], (so, se)\n           ^^^^^^^^^^^^^^^^^^^^^^^\nAssertionError: ('', \"usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\\n\")\n\n----------------------------------------------------------------------\nRan 0 tests in 0.497s\n\nFAILED (errors=1)\n",
+      "passed": false,
+      "seconds": 0.61,
+      "tests": 0
+    },
+    "regression": {
+      "exit_code": 1,
+      "output_tail": "test_cli_help_lists_v2_and_v4_commands (tests.test_regression.LegacyRegression.test_cli_help_lists_v2_and_v4_commands) ... FAIL\ntest_daily_report_is_identical_before_and_after_migration (tests.test_regression.LegacyRegression.test_daily_report_is_identical_before_and_after_migration) ... FAIL\ntest_init_creates_v2_and_migrate_refuses_empty_ledger (tests.test_regression.LegacyRegression.test_init_creates_v2_and_migrate_refuses_empty_ledger) ... ERROR\ntest_legacy_import_settlement_still_appends_rows (tests.test_regression.LegacyRegression.test_legacy_import_settlement_still_appends_rows) ... ok\ntest_legacy_refund_row_is_still_written_and_then_migrates (tests.test_regression.LegacyRegression.test_legacy_refund_row_is_still_written_and_then_migrates) ... FAIL\n\n======================================================================\nERROR: test_init_creates_v2_and_migrate_refuses_empty_ledger (tests.test_regression.LegacyRegression.test_init_creates_v2_and_migrate_refuses_empty_ledger)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_regression.py\", line 109, in test_init_creates_v2_and_migrate_refuses_empty_ledger\n    self.assertFalse(out[\"ok\"])\n                     ~~~^^^^^^\nTypeError: 'NoneType' object is not subscriptable\n\n======================================================================\nFAIL: test_cli_help_lists_v2_and_v4_commands (tests.test_regression.LegacyRegression.test_cli_help_lists_v2_and_v4_commands)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_regression.py\", line 95, in test_cli_help_lists_v2_and_v4_commands\n    self.assertIn(word, proc.stdout)\nAssertionError: 'migrate' not found in 'usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\\n\\nVelaPay synthetic clearing ledger\\n\\npositional arguments:\\n  {init,report,refund,import-settlement,reconcile}\\n    init                create the v2 schema\\n    report              reporting\\n    refund              legacy refund (overwrites the original status)\\n    import-settlement   legacy settlement import\\n    reconcile           legacy count-only reconciliation\\n\\noptions:\\n  -h, --help            show this help message and exit\\n'\n\n======================================================================\nFAIL: test_daily_report_is_identical_before_and_after_migration (tests.test_regression.LegacyRegression.test_daily_report_is_identical_before_and_after_migration)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_regression.py\", line 46, in test_daily_report_is_identical_before_and_after_migration\n    self.assertEqual(code, 0, se)\nAssertionError: 2 != 0 : usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n\n\n======================================================================\nFAIL: test_legacy_refund_row_is_still_written_and_then_migrates (tests.test_regression.LegacyRegression.test_legacy_refund_row_is_still_written_and_then_migrates)\n----------------------------------------------------------------------\nTraceback (most recent call last):\n  File \"E:\\AI\u63a5\u5355\\Clawhunt-3\\delivery\\work\\16786\\velapay-ledger-migration\\tests\\test_regression.py\", line 72, in test_legacy_refund_row_is_still_written_and_then_migrates\n    self.assertEqual(code, 0, se)\nAssertionError: 2 != 0 : usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n\n\n----------------------------------------------------------------------\nRan 5 tests in 1.460s\n\nFAILED (failures=3, errors=1)\n",
+      "passed": false,
+      "seconds": 1.58,
+      "tests": 5
+    }
+  },
+  "groups_passed": 0,
+  "groups_total": 3,
+  "hidden_seed": {
+    "VELAPAY_TEST_ADJUSTMENTS": "600",
+    "VELAPAY_TEST_DAYS": "90",
+    "VELAPAY_TEST_MERCHANTS": "48",
+    "VELAPAY_TEST_PAYMENTS": "13000",
+    "VELAPAY_TEST_SEED": "20261111"
+  },
+  "mode": "empty",
+  "reward": 0,
+  "schema": "velapay.grade.v1",
+  "seconds": 2.85,
+  "tests": 5
+}

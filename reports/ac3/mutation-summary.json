@@ -1,0 +1,272 @@
+{
+  "generated_at_utc": "2026-12-25T13:57:13Z",
+  "grader": "verifier/grade.py (grade_tree, hidden seed)",
+  "groups": [
+    "contract",
+    "invariants",
+    "regression"
+  ],
+  "hidden": {
+    "VELAPAY_TEST_ADJUSTMENTS": "600",
+    "VELAPAY_TEST_DAYS": "90",
+    "VELAPAY_TEST_MERCHANTS": "48",
+    "VELAPAY_TEST_PAYMENTS": "13000",
+    "VELAPAY_TEST_SEED": "20261111"
+  },
+  "killed": 14,
+  "mutants": [
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M01",
+      "killed": true,
+      "mutant_diff": {
+        "new": "return (amount_minor * chosen[0]) // 10000 + chosen[1]",
+        "old": "return (amount_minor * chosen[0] + 5000) // 10000 + chosen[1]"
+      },
+      "name": "fee_rounding_truncates",
+      "seconds": 8.24,
+      "tests_run": 28,
+      "why": "Fee is truncated instead of rounded half-up to the minor unit."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants",
+        "regression"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 0,
+      "id": "M02",
+      "killed": true,
+      "mutant_diff": {
+        "new": "                      [(\"cash_in_transit\", amt), (\"merchant_payable\", -(amt - fee_v4))],\n                      None, created_at)",
+        "old": "                      [(\"cash_in_transit\", amt), (\"merchant_payable\", -(amt - fee_v4)), (\"fee_revenue\", -fee_v4)],\n                      None, created_at)"
+      },
+      "name": "payment_missing_fee_revenue_line",
+      "seconds": 8.65,
+      "tests_run": 28,
+      "why": "Payment entry drops its fee_revenue credit line (unbalanced, revenue lost)."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M03",
+      "killed": true,
+      "mutant_diff": {
+        "new": "[(\"merchant_payable\", amt), (\"cash_in_transit\", -amt)], orig, created_at)",
+        "old": "[(\"merchant_payable\", -amt), (\"cash_in_transit\", amt)], orig, created_at)"
+      },
+      "name": "adjustment_credit_debit_flipped",
+      "seconds": 7.94,
+      "tests_run": 28,
+      "why": "Refund/chargeback counter-entry is reversed: adds to payable instead of reducing it."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M04",
+      "killed": true,
+      "mutant_diff": {
+        "new": "for mid, ccy, amount in []:",
+        "old": "for mid, ccy, amount in conn.execute(\"SELECT merchant_id, currency, amount FROM legacy_opening ORDER BY merchant_id, currency\"):"
+      },
+      "name": "opening_balances_not_migrated",
+      "seconds": 8.84,
+      "tests_run": 28,
+      "why": "Migration ignores legacy_opening: opening positions are missing from the ledger."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M05",
+      "killed": true,
+      "mutant_diff": {
+        "new": "local = utc_ts.date()",
+        "old": "local = (utc_ts + timedelta(minutes=off)).date()"
+      },
+      "name": "business_date_uses_utc_date",
+      "seconds": 9.16,
+      "tests_run": 28,
+      "why": "Day cut uses the UTC date instead of the acquirer's local date."
+    },
+    {
+      "failed_groups": [
+        "contract"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 2,
+      "id": "M06",
+      "killed": true,
+      "mutant_diff": {
+        "new": "        while day.weekday() >= 5:\n            day -= timedelta(days=1)",
+        "old": "        while not self.is_business_day(acquirer_id, day):\n            day -= timedelta(days=1)"
+      },
+      "name": "business_date_ignores_holidays",
+      "seconds": 9.54,
+      "tests_run": 28,
+      "why": "Business-day rollback skips weekends but ignores acquirer holidays."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M07",
+      "killed": true,
+      "mutant_diff": {
+        "new": "        day += timedelta(days=1)\n        return day",
+        "old": "        day += timedelta(days=1)\n        while not self.is_business_day(acquirer_id, day):\n            day += timedelta(days=1)\n        return day"
+      },
+      "name": "payout_date_next_calendar_day",
+      "seconds": 9.1,
+      "tests_run": 28,
+      "why": "T+1 payout date is the next calendar day, ignoring weekends and holidays."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M08",
+      "killed": true,
+      "mutant_diff": {
+        "new": "        for eff, bps, fixed in self.plans.get(acquirer_id, ()):\n            chosen = (bps, fixed)",
+        "old": "        for eff, bps, fixed in self.plans.get(acquirer_id, ()):\n            if eff <= business_date:\n                chosen = (bps, fixed)"
+      },
+      "name": "fee_plan_uses_latest_not_effective",
+      "seconds": 8.55,
+      "tests_run": 28,
+      "why": "Fee lookup always takes the newest plan instead of the one effective on the business date."
+    },
+    {
+      "failed_groups": [
+        "contract"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 2,
+      "id": "M09",
+      "killed": true,
+      "mutant_diff": {
+        "new": "[(mid, ccy, vals[0], vals[1], vals[0], vals[1] + 1) for (mid, ccy), vals in sorted(conv.items())]",
+        "old": "[(mid, ccy, vals[0], vals[1], vals[0] + vals[1], 0) for (mid, ccy), vals in sorted(conv.items())]"
+      },
+      "name": "conversion_diff_uses_legacy_only",
+      "seconds": 9.47,
+      "tests_run": 28,
+      "why": "Conversion bridge reports the legacy balance as ledger balance and a non-zero diff."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M10",
+      "killed": true,
+      "mutant_diff": {
+        "new": "[(\"merchant_payable\", -net), (\"settlement_payable\", net)],",
+        "old": "[(\"merchant_payable\", net), (\"settlement_payable\", -net)],"
+      },
+      "name": "settlement_journal_reversed",
+      "seconds": 8.99,
+      "tests_run": 28,
+      "why": "Settlement entry debits settlement_payable and credits merchant_payable (reversed)."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M11",
+      "killed": true,
+      "mutant_diff": {
+        "new": "AND e.kind IN ('payment')",
+        "old": "AND e.kind IN ('payment','refund','chargeback')"
+      },
+      "name": "settlement_excludes_adjustments",
+      "seconds": 9.08,
+      "tests_run": 28,
+      "why": "Settlement aggregation includes payments only, dropping refunds and chargebacks."
+    },
+    {
+      "failed_groups": [
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 2,
+      "id": "M12",
+      "killed": true,
+      "mutant_diff": {
+        "new": "    for ddl in V4_DDL[:-2]:\n        conn.execute(ddl)",
+        "old": "    for ddl in V4_DDL:\n        conn.execute(ddl)"
+      },
+      "name": "append_only_triggers_missing_for_entry",
+      "seconds": 9.37,
+      "tests_run": 28,
+      "why": "Two of the four append-only triggers (for ledger_entry) are never created."
+    },
+    {
+      "failed_groups": [
+        "contract"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 2,
+      "id": "M13",
+      "killed": true,
+      "mutant_diff": {
+        "new": "\"SELECT COALESCE(SUM(l.amount_minor),0) FROM ledger_entry e JOIN ledger_line l ON l.entry_id=e.entry_id \"",
+        "old": "\"SELECT -COALESCE(SUM(l.amount_minor),0) FROM ledger_entry e JOIN ledger_line l ON l.entry_id=e.entry_id \""
+      },
+      "name": "revaluation_exposure_sign_flipped",
+      "seconds": 10.34,
+      "tests_run": 28,
+      "why": "Revaluation exposure uses the negative of merchant payable (sign flipped)."
+    },
+    {
+      "failed_groups": [
+        "contract",
+        "invariants"
+      ],
+      "file": "velapay/v4.py",
+      "groups_passed": 1,
+      "id": "M14",
+      "killed": true,
+      "mutant_diff": {
+        "new": "    if False:\n        lines = conn.execute(\"SELECT merchant_id, currency, gross_minor, fee_minor, net_minor FROM settlement_line WHERE batch_id=? ORDER BY merchant_id, currency\",",
+        "old": "    if row is not None:\n        lines = conn.execute(\"SELECT merchant_id, currency, gross_minor, fee_minor, net_minor FROM settlement_line WHERE batch_id=? ORDER BY merchant_id, currency\","
+      },
+      "name": "settle_not_idempotent",
+      "seconds": 9.65,
+      "tests_run": 28,
+      "why": "Second settle for the same triple no longer returns the stored batch; it re-inserts and hits the unique constraint."
+    }
+  ],
+  "schema": "velapay.mutation.v1",
+  "seconds": 126.97,
+  "survived": 0,
+  "total": 14
+}

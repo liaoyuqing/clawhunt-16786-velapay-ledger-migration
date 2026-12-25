@@ -1,0 +1,8 @@
+AUDIT CHECK isolation        PASS
+AUDIT CHECK leak_scan        PASS
+AUDIT CHECK stdlib_only      PASS
+AUDIT CHECK seed_separation  PASS
+AUDIT CHECK mutation_evidence PASS
+alt-seed grading: seed=20261231 seconds=9.71 tests=28 reward=1
+AUDIT CHECK alt_seed         PASS
+AUDIT PASS checks=6/6 alt_seed=20261231 mutants=14/14

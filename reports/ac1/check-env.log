@@ -1,0 +1,3 @@
+components instruction=true environment=true solution=true verifier=true
+cold_starts=3 identical=true seed_sha256=b57777384c6d6780d381a53db791d65748f4540f8e26a32e10c230db3af5fe3c rows=330
+HARBOR_BUNDLE PASS components=4 cold_starts=3 identical=true

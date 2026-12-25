@@ -1,0 +1,9 @@
+AUDIT CHECK isolation        PASS
+AUDIT CHECK leak_scan        PASS
+AUDIT CHECK stdlib_only      PASS
+AUDIT CHECK seed_separation  PASS
+AUDIT CHECK mutation_evidence PASS
+alt-seed grading: seed=20261231 seconds=10.55 tests=28 reward=1
+AUDIT CHECK alt_seed         PASS
+AUDIT PASS checks=6/6 alt_seed=20261231 mutants=14/14
+TRIAL_AUDIT INCOMPLETE records=0 flagship=0 light=0 required=4 (3 flagship + 1 light); model trials were not executed (see docs/trial-audit.md)

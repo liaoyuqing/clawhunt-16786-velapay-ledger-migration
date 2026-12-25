@@ -1,0 +1,35 @@
+version = "1.0"
+
+[metadata]
+name = "velapay-ledger-migration"
+author = "AlpineForge"
+author_email = "delivery@example.invalid"
+difficulty = "hard"
+category = "backend"
+tags = ["payments", "clearing", "ledger", "migration", "sqlite", "double-entry"]
+expert_time_estimate_min = 480
+junior_time_estimate_min = 1440
+
+[task]
+name = "VelaPay v2 to v4 double-entry ledger migration"
+description = "Migrate a synthetic single-entry payments ledger to an append-only double-entry event ledger with calendar-aware day cuts, effective-dated fees, settlement, FX revaluation, idempotent ingest and reconciliation."
+instruction = "instruction.md"
+
+[environment]
+dockerfile = "Dockerfile"
+build_timeout_sec = 900
+cpus = 2
+memory_mb = 4096
+storage_mb = 12000
+offline = true
+
+[verifier]
+timeout_sec = 1800
+command = "bash tests/test.sh"
+
+[agent]
+timeout_sec = 28800
+
+[solution]
+reference_patch = "solution/reference/solution.patch"
+empty = "solution/empty/"

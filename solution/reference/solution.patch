@@ -1,0 +1,688 @@
+diff --git a/velapay/cli.py b/velapay/cli.py
+index 748084e..5143d77 100644
+--- a/velapay/cli.py
++++ b/velapay/cli.py
+@@ -1,13 +1,19 @@
+-"""VelaPay command line (v2 initial state)."""
++"""VelaPay command line.
++
++v2 subcommands are kept for regression compatibility; v4 adds the migration,
++settlement, revaluation, ingest and reporting commands.
++"""
+ import argparse
+ import json
+ import sqlite3
+ 
+ from . import db, legacy
++from . import v4
+ 
+ 
+ def _open(args):
+     conn = db.connect(args.db)
++    conn.execute("PRAGMA foreign_keys=ON")
+     return conn
+ 
+ 
+@@ -48,6 +54,62 @@ def cmd_reconcile(args):
+     return out
+ 
+ 
++def cmd_migrate(args):
++    conn = _open(args)
++    try:
++        return v4.migrate(conn, args.migration_date)
++    finally:
++        conn.close()
++
++
++def cmd_settle(args):
++    conn = _open(args)
++    try:
++        return v4.settle(conn, args.acquirer, args.business_date, args.cycle)
++    finally:
++        conn.close()
++
++
++def cmd_revalue(args):
++    conn = _open(args)
++    try:
++        return v4.revalue(conn, args.date, args.currency, args.rate)
++    finally:
++        conn.close()
++
++
++def cmd_ingest(args):
++    conn = _open(args)
++    try:
++        return v4.ingest(conn, args.events)
++    finally:
++        conn.close()
++
++
++def cmd_trial_balance(args):
++    conn = _open(args)
++    try:
++        return v4.trial_balance(conn)
++    finally:
++        conn.close()
++
++
++def cmd_conversion_diff(args):
++    conn = _open(args)
++    try:
++        return v4.conversion_diff(conn)
++    finally:
++        conn.close()
++
++
++def cmd_reconciliation(args):
++    conn = _open(args)
++    try:
++        return v4.reconciliation(conn, args.acquirer, args.business_date)
++    finally:
++        conn.close()
++
++
+ def build_parser():
+     ap = argparse.ArgumentParser(prog="velapay", description="VelaPay synthetic clearing ledger")
+     sub = ap.add_subparsers(dest="command", required=True)
+@@ -58,11 +120,26 @@ def build_parser():
+ 
+     p = sub.add_parser("report", help="reporting")
+     rsub = p.add_subparsers(dest="kind", required=True)
+-    pd = rsub.add_parser("daily", help="legacy UTC daily report")
++
++    pd = rsub.add_parser("daily", help="legacy UTC daily report (kept unchanged)")
+     pd.add_argument("--db", required=True)
+     pd.add_argument("--date", required=True)
+     pd.set_defaults(handler=cmd_report_daily)
+ 
++    pt = rsub.add_parser("trial-balance", help="v4 trial balance by account and currency")
++    pt.add_argument("--db", required=True)
++    pt.set_defaults(handler=cmd_trial_balance)
++
++    pc = rsub.add_parser("conversion-diff", help="v4 legacy-to-ledger conversion differences")
++    pc.add_argument("--db", required=True)
++    pc.set_defaults(handler=cmd_conversion_diff)
++
++    pr = rsub.add_parser("reconciliation", help="v4 amount-level reconciliation for one acquirer day")
++    pr.add_argument("--db", required=True)
++    pr.add_argument("--acquirer", required=True, type=int)
++    pr.add_argument("--business-date", dest="business_date", required=True)
++    pr.set_defaults(handler=cmd_reconciliation)
++
+     p = sub.add_parser("refund", help="legacy refund (overwrites the original status)")
+     p.add_argument("--db", required=True)
+     p.add_argument("--payment", required=True)
+@@ -80,6 +157,30 @@ def build_parser():
+     p.add_argument("--acquirer", required=True, type=int)
+     p.add_argument("--date", required=True)
+     p.set_defaults(handler=cmd_reconcile)
++
++    p = sub.add_parser("migrate", help="upgrade a v2 database to the v4 double-entry ledger")
++    p.add_argument("--db", required=True)
++    p.add_argument("--migration-date", dest="migration_date", default=None)
++    p.set_defaults(handler=cmd_migrate)
++
++    p = sub.add_parser("settle", help="create (once) the settlement batch for an acquirer day")
++    p.add_argument("--db", required=True)
++    p.add_argument("--acquirer", required=True, type=int)
++    p.add_argument("--business-date", dest="business_date", required=True)
++    p.add_argument("--cycle", required=True)
++    p.set_defaults(handler=cmd_settle)
++
++    p = sub.add_parser("revalue", help="revise a currency rate and post a revaluation entry")
++    p.add_argument("--db", required=True)
++    p.add_argument("--date", required=True)
++    p.add_argument("--currency", required=True)
++    p.add_argument("--rate", required=True)
++    p.set_defaults(handler=cmd_revalue)
++
++    p = sub.add_parser("ingest", help="idempotently append new payment / refund events")
++    p.add_argument("--db", required=True)
++    p.add_argument("--events", required=True)
++    p.set_defaults(handler=cmd_ingest)
+     return ap
+ 
+ 
+diff --git a/velapay/v4.py b/velapay/v4.py
+new file mode 100644
+index 0000000..96e3970
+--- /dev/null
++++ b/velapay/v4.py
+@@ -0,0 +1,535 @@
++"""VelaPay v4 double-entry event ledger (reference implementation).
++
++Pure standard library.  All timestamps come from the synthetic data; the module
++never reads the host clock.  Amounts are integer minor units.
++"""
++import json
++import sqlite3
++from datetime import date, datetime, timedelta
++from decimal import Decimal, ROUND_HALF_UP
++
++ACCOUNTS = [
++    ("cash_in_transit", "asset", "debit"),
++    ("merchant_payable", "liability", "credit"),
++    ("fee_revenue", "income", "credit"),
++    ("settlement_payable", "liability", "credit"),
++    ("fx_revaluation_reserve", "equity", "credit"),
++    ("fx_revaluation_pnl", "income", "credit"),
++]
++FLOW_KINDS = ("payment", "refund", "chargeback")
++OPENING_DATE = "2025-09-30"
++
++V4_DDL = [
++    """CREATE TABLE IF NOT EXISTS ledger_entry(
++        entry_id TEXT PRIMARY KEY, kind TEXT NOT NULL, entry_date TEXT NOT NULL,
++        business_date TEXT NOT NULL, acquirer_id INTEGER, merchant_id INTEGER,
++        currency TEXT NOT NULL, original_txn_id TEXT, recorded_at TEXT NOT NULL)""",
++    """CREATE TABLE IF NOT EXISTS ledger_line(
++        line_id INTEGER PRIMARY KEY AUTOINCREMENT, entry_id TEXT NOT NULL REFERENCES ledger_entry(entry_id),
++        account TEXT NOT NULL, amount_minor INTEGER NOT NULL)""",
++    "CREATE TABLE IF NOT EXISTS ledger_account(account TEXT PRIMARY KEY, class TEXT NOT NULL, normal_side TEXT NOT NULL)",
++    """CREATE TABLE IF NOT EXISTS settlement_batch(
++        batch_id TEXT PRIMARY KEY, acquirer_id INTEGER NOT NULL, business_date TEXT NOT NULL,
++        cycle TEXT NOT NULL, payout_date TEXT NOT NULL, created_at TEXT NOT NULL,
++        UNIQUE(acquirer_id, business_date, cycle))""",
++    """CREATE TABLE IF NOT EXISTS settlement_line(
++        batch_id TEXT NOT NULL, merchant_id INTEGER NOT NULL, currency TEXT NOT NULL,
++        gross_minor INTEGER NOT NULL, fee_minor INTEGER NOT NULL, net_minor INTEGER NOT NULL,
++        PRIMARY KEY(batch_id, merchant_id, currency))""",
++    """CREATE TABLE IF NOT EXISTS conversion_diff(
++        merchant_id INTEGER NOT NULL, currency TEXT NOT NULL, legacy_balance_minor INTEGER NOT NULL,
++        adjustment_minor INTEGER NOT NULL, ledger_balance_minor INTEGER NOT NULL,
++        diff_minor INTEGER NOT NULL, PRIMARY KEY(merchant_id, currency))""",
++    """CREATE TABLE IF NOT EXISTS fx_revaluation(
++        reval_id TEXT PRIMARY KEY, currency TEXT NOT NULL, rate_date TEXT NOT NULL, prev_rate TEXT NOT NULL,
++        new_rate TEXT NOT NULL, exposure_minor INTEGER NOT NULL, pnl_usd_minor INTEGER NOT NULL,
++        entry_id TEXT NOT NULL)""",
++    "CREATE TABLE IF NOT EXISTS migration_stats(key TEXT PRIMARY KEY, value TEXT NOT NULL)",
++    "CREATE TRIGGER IF NOT EXISTS ledger_entry_no_update BEFORE UPDATE ON ledger_entry BEGIN SELECT RAISE(ABORT, 'ledger_entry is append-only'); END",
++    "CREATE TRIGGER IF NOT EXISTS ledger_entry_no_delete BEFORE DELETE ON ledger_entry BEGIN SELECT RAISE(ABORT, 'ledger_entry is append-only'); END",
++    "CREATE TRIGGER IF NOT EXISTS ledger_line_no_update BEFORE UPDATE ON ledger_line BEGIN SELECT RAISE(ABORT, 'ledger_line is append-only'); END",
++    "CREATE TRIGGER IF NOT EXISTS ledger_line_no_delete BEFORE DELETE ON ledger_line BEGIN SELECT RAISE(ABORT, 'ledger_line is append-only'); END",
++]
++V4_INDEXES = [
++    "CREATE INDEX IF NOT EXISTS idx_ll_entry ON ledger_line(entry_id)",
++    "CREATE INDEX IF NOT EXISTS idx_ll_account ON ledger_line(account)",
++    "CREATE INDEX IF NOT EXISTS idx_le_bdate ON ledger_entry(business_date, acquirer_id)",
++    "CREATE INDEX IF NOT EXISTS idx_le_kind ON ledger_entry(kind)",
++]
++
++
++def money_to_minor(value, exponent):
++    """Convert a decimal major-unit value to integer minor units (half up)."""
++    q = Decimal(str(value)).scaleb(exponent).quantize(Decimal(1), rounding=ROUND_HALF_UP)
++    return int(q)
++
++
++def canon_rate(value):
++    d = Decimal(str(value))
++    return format(d.normalize(), "f")
++
++
++class Ledger(object):
++    """Per-connection caches and domain rules."""
++
++    def __init__(self, conn):
++        self.conn = conn
++        self.exp = {r[0]: r[1] for r in conn.execute("SELECT code, exponent FROM currency")}
++        self.offsets = {}
++        for r in conn.execute("SELECT acquirer_id, effective_from, offset_minutes FROM acquirer_offset ORDER BY acquirer_id, effective_from"):
++            self.offsets.setdefault(r[0], []).append((r[1], r[2]))
++        self.holidays = {}
++        for r in conn.execute("SELECT acquirer_id, day FROM acquirer_holiday"):
++            self.holidays.setdefault(r[0], set()).add(r[1])
++        self.plans = {}
++        for r in conn.execute("SELECT acquirer_id, effective_from, bps, fixed_minor FROM fee_plan ORDER BY acquirer_id, effective_from"):
++            self.plans.setdefault(r[0], []).append((r[1], r[2], r[3]))
++        self.merchant = {}
++        for r in conn.execute("SELECT id, acquirer_id, currency FROM merchant"):
++            self.merchant[r[0]] = (r[1], r[2])
++        self._bdate_cache = {}
++
++    # -- calendar -----------------------------------------------------------
++    def is_business_day(self, acquirer_id, day):
++        return day.weekday() < 5 and day.isoformat() not in self.holidays.get(acquirer_id, ())
++
++    def prev_business_day(self, acquirer_id, day):
++        while not self.is_business_day(acquirer_id, day):
++            day -= timedelta(days=1)
++        return day
++
++    def next_business_day(self, acquirer_id, day):
++        day += timedelta(days=1)
++        while not self.is_business_day(acquirer_id, day):
++            day += timedelta(days=1)
++        return day
++
++    def business_date(self, acquirer_id, created_at):
++        """Local calendar date at the acquirer, rolled back to a business day."""
++        s = created_at
++        utc_ts = datetime.strptime(s, "%Y-%m-%dT%H:%M:%SZ")
++        offsets = self.offsets.get(acquirer_id) or [(None, 0)]
++        off = offsets[0][1]
++        for eff, minutes in offsets:
++            if eff <= s:
++                off = minutes
++        local = (utc_ts + timedelta(minutes=off)).date()
++        key = (acquirer_id, local.isoformat())
++        cached = self._bdate_cache.get(key)
++        if cached is None:
++            cached = self.prev_business_day(acquirer_id, local).isoformat()
++            self._bdate_cache[key] = cached
++        return cached
++
++    def fee_minor(self, acquirer_id, business_date, amount_minor):
++        chosen = None
++        for eff, bps, fixed in self.plans.get(acquirer_id, ()):
++            if eff <= business_date:
++                chosen = (bps, fixed)
++        if chosen is None:
++            raise ValueError("no fee plan effective for acquirer %s at %s" % (acquirer_id, business_date))
++        return (amount_minor * chosen[0] + 5000) // 10000 + chosen[1]
++
++    # -- posting ------------------------------------------------------------
++    def post(self, entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency,
++             lines, original_txn_id=None, recorded_at=None):
++        total = sum(v for _, v in lines)
++        if total != 0:
++            raise ValueError("unbalanced entry %s" % entry_id)
++        cur = self.conn.execute(
++            "INSERT OR IGNORE INTO ledger_entry(entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency, original_txn_id, recorded_at) "
++            "VALUES(?,?,?,?,?,?,?,?,?)",
++            (entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency, original_txn_id, recorded_at or entry_date + "T00:00:00Z"),
++        )
++        if cur.rowcount == 0:
++            return False
++        self.conn.executemany(
++            "INSERT INTO ledger_line(entry_id, account, amount_minor) VALUES(?,?,?)",
++            [(entry_id, account, int(value)) for account, value in lines],
++        )
++        return True
++
++
++# ---------------------------------------------------------------------------
++# Migration
++# ---------------------------------------------------------------------------
++
++def migrate(conn, migration_date=None):
++    row = conn.execute("SELECT value FROM schema_meta WHERE key='schema_version'").fetchone()
++    version = row[0] if row else None
++    if version == "4":
++        stats = {k: v for k, v in conn.execute("SELECT key, value FROM migration_stats")}
++        return {"ok": True, "already_migrated": True, "entries": int(stats.get("entries", 0)),
++                "lines": int(stats.get("lines", 0))}
++    if version != "2":
++        raise ValueError("unsupported schema version: %r" % (version,))
++
++    if migration_date is None:
++        last = conn.execute("SELECT MAX(substr(created_at,1,10)) FROM txn").fetchone()[0]
++        if last is None:
++            raise ValueError("empty ledger: no transactions to migrate")
++        migration_date = (date.fromisoformat(last) + timedelta(days=1)).isoformat()
++    date.fromisoformat(migration_date)
++
++    for ddl in V4_DDL:
++        conn.execute(ddl)
++    conn.executemany("INSERT OR IGNORE INTO ledger_account(account, class, normal_side) VALUES(?,?,?)", ACCOUNTS)
++
++    led = Ledger(conn)
++    entries_buf = []
++    lines_buf = []
++    counters = {"entries": 0, "lines": 0}
++
++    def add_entry(entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency,
++                  lines, original_txn_id=None, recorded_at=None):
++        entries_buf.append((entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency, original_txn_id, recorded_at))
++        for account, value in lines:
++            lines_buf.append((entry_id, account, int(value)))
++        counters["entries"] += 1
++        counters["lines"] += len(lines)
++
++    def flush():
++        if not entries_buf:
++            return
++        conn.executemany(
++            "INSERT INTO ledger_entry(entry_id, kind, entry_date, business_date, acquirer_id, merchant_id, currency, original_txn_id, recorded_at) "
++            "VALUES(?,?,?,?,?,?,?,?,?)", entries_buf)
++        conn.executemany("INSERT INTO ledger_line(entry_id, account, amount_minor) VALUES(?,?,?)", lines_buf)
++        del entries_buf[:]
++        del lines_buf[:]
++
++    conv = {}
++
++    # 1) opening positions carried from before the window
++    opening_entries = 0
++    for mid, ccy, amount in conn.execute("SELECT merchant_id, currency, amount FROM legacy_opening ORDER BY merchant_id, currency"):
++        acq, _mccy = led.merchant[mid]
++        amt = money_to_minor(amount, led.exp[ccy])
++        if amt == 0:
++            continue
++        add_entry("v2:opening:%d:%s" % (mid, ccy), "opening", OPENING_DATE, OPENING_DATE, acq, mid, ccy,
++                  [("cash_in_transit", amt), ("merchant_payable", -amt)], None, OPENING_DATE + "T00:00:00Z")
++        conv[(mid, ccy)] = [amt, 0]
++        opening_entries += 1
++        if len(entries_buf) >= 4000:
++            flush()
++
++    # 2) replay every historical transaction as an immutable event
++    migrated = 0
++    adjustments = 0
++    sql = ("SELECT txn_id, merchant_id, acquirer_id, currency, type, amount, fee, original_txn_id, created_at "
++           "FROM txn ORDER BY created_at, txn_id")
++    for txn_id, mid, acq, ccy, typ, amount, fee, orig, created_at in conn.execute(sql):
++        exp = led.exp[ccy]
++        amt = money_to_minor(amount, exp)
++        bdate = led.business_date(acq, created_at)
++        eid = "v2:txn:" + txn_id
++        key = (mid, ccy)
++        if typ == "payment":
++            fee_v4 = led.fee_minor(acq, bdate, amt)
++            fee_v2 = money_to_minor(fee, exp)
++            add_entry(eid, "payment", created_at[:10], bdate, acq, mid, ccy,
++                      [("cash_in_transit", amt), ("merchant_payable", -(amt - fee_v4)), ("fee_revenue", -fee_v4)],
++                      None, created_at)
++            legacy = amt - fee_v2
++            delta = fee_v2 - fee_v4
++            cur = conv.get(key)
++            if cur is None:
++                conv[key] = [legacy, delta]
++            else:
++                cur[0] += legacy
++                cur[1] += delta
++        else:
++            add_entry(eid, typ, created_at[:10], bdate, acq, mid, ccy,
++                      [("merchant_payable", -amt), ("cash_in_transit", amt)], orig, created_at)
++            adjustments += 1
++            cur = conv.get(key)
++            if cur is None:
++                conv[key] = [amt, 0]
++            else:
++                cur[0] += amt
++        migrated += 1
++        if len(entries_buf) >= 4000:
++            flush()
++    flush()
++
++    # The conversion bridge is a report: v2-charged fees versus v4 effective-plan fees.
++    conn.executemany(
++        "INSERT INTO conversion_diff(merchant_id, currency, legacy_balance_minor, adjustment_minor, ledger_balance_minor, diff_minor) VALUES(?,?,?,?,?,?)",
++        [(mid, ccy, vals[0], vals[1], vals[0] + vals[1], 0) for (mid, ccy), vals in sorted(conv.items())])
++
++    for idx in V4_INDEXES:
++        conn.execute(idx)
++    conn.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES('schema_version', '4')")
++    conn.execute("INSERT OR REPLACE INTO schema_meta(key, value) VALUES('migration_date', ?)", (migration_date,))
++    stats = {
++        "entries": counters["entries"],
++        "lines": counters["lines"],
++        "migrated_transactions": migrated,
++        "adjustment_transactions": adjustments,
++        "opening_entries": opening_entries,
++        "migration_date": migration_date,
++    }
++    conn.executemany("INSERT OR REPLACE INTO migration_stats(key, value) VALUES(?,?)", [(k, str(v)) for k, v in stats.items()])
++    conn.commit()
++    out = {"ok": True, "already_migrated": False}
++    out.update(stats)
++    return out
++
++
++# ---------------------------------------------------------------------------
++# Settlement
++# ---------------------------------------------------------------------------
++
++def _aggregate_flow(conn, acquirer_id, business_date):
++    sql = ("SELECT e.merchant_id AS merchant_id, e.currency AS currency, "
++           "SUM(CASE WHEN l.account='cash_in_transit' THEN l.amount_minor ELSE 0 END) AS gross_minor, "
++           "-SUM(CASE WHEN l.account='fee_revenue' THEN l.amount_minor ELSE 0 END) AS fee_minor "
++           "FROM ledger_entry e JOIN ledger_line l ON l.entry_id=e.entry_id "
++           "WHERE e.acquirer_id=? AND e.business_date=? AND e.kind IN ('payment','refund','chargeback') "
++           "AND e.merchant_id IS NOT NULL GROUP BY e.merchant_id, e.currency "
++           "ORDER BY e.merchant_id, e.currency")
++    return conn.execute(sql, (acquirer_id, business_date)).fetchall()
++
++
++def settle(conn, acquirer_id, business_date, cycle):
++    date.fromisoformat(business_date)
++    exists = conn.execute("SELECT 1 FROM acquirer WHERE id=?", (acquirer_id,)).fetchone()
++    if not exists:
++        raise ValueError("unknown acquirer %s" % (acquirer_id,))
++    row = conn.execute("SELECT batch_id, payout_date, created_at FROM settlement_batch WHERE acquirer_id=? AND business_date=? AND cycle=?",
++                       (acquirer_id, business_date, cycle)).fetchone()
++    if row is not None:
++        lines = conn.execute("SELECT merchant_id, currency, gross_minor, fee_minor, net_minor FROM settlement_line WHERE batch_id=? ORDER BY merchant_id, currency",
++                             (row[0],)).fetchall()
++        return {"ok": True, "batch_id": row[0], "acquirer_id": acquirer_id, "business_date": business_date,
++                "cycle": cycle, "payout_date": row[1], "created": False,
++                "lines": [dict(zip(("merchant_id", "currency", "gross_minor", "fee_minor", "net_minor"), tuple(x))) for x in lines]}
++
++    led = Ledger(conn)
++    bd = date.fromisoformat(business_date)
++    payout_date = led.next_business_day(acquirer_id, bd).isoformat()
++    batch_id = "B-%d-%s-%s" % (acquirer_id, business_date, cycle)
++    created_at = business_date + "T23:59:59Z"
++    rows = _aggregate_flow(conn, acquirer_id, business_date)
++    lines = []
++    for r in rows:
++        mid, ccy, gross, fee = r[0], r[1], int(r[2] or 0), int(r[3] or 0)
++        lines.append((batch_id, mid, ccy, gross, fee, gross - fee))
++    with conn:
++        conn.execute("INSERT INTO settlement_batch(batch_id, acquirer_id, business_date, cycle, payout_date, created_at) VALUES(?,?,?,?,?,?)",
++                     (batch_id, acquirer_id, business_date, cycle, payout_date, created_at))
++        conn.executemany("INSERT INTO settlement_line(batch_id, merchant_id, currency, gross_minor, fee_minor, net_minor) VALUES(?,?,?,?,?,?)", lines)
++        for _b, mid, ccy, _g, _f, net in lines:
++            if net == 0:
++                continue
++            ok = led.post("settlement:%s:%d:%s" % (batch_id, mid, ccy), "settlement", business_date, business_date,
++                          acquirer_id, mid, ccy, [("merchant_payable", net), ("settlement_payable", -net)],
++                          None, created_at)
++            if not ok:
++                raise ValueError("settlement entry collision for %s merchant %s %s" % (batch_id, mid, ccy))
++    return {"ok": True, "batch_id": batch_id, "acquirer_id": acquirer_id, "business_date": business_date,
++            "cycle": cycle, "payout_date": payout_date, "created": True,
++            "lines": [{"merchant_id": L[1], "currency": L[2], "gross_minor": L[3], "fee_minor": L[4], "net_minor": L[5]} for L in lines]}
++
++
++# ---------------------------------------------------------------------------
++# FX revaluation
++# ---------------------------------------------------------------------------
++
++def revalue(conn, rate_date, currency, rate):
++    date.fromisoformat(rate_date)
++    if currency not in ("EUR", "GBP", "JPY"):
++        raise ValueError("unsupported revaluation currency: %s" % currency)
++    led = Ledger(conn)
++    exp = led.exp[currency]
++    new_rate_dec = Decimal(str(rate))
++    if new_rate_dec <= 0:
++        raise ValueError("rate must be positive")
++    new_canon = canon_rate(rate)
++    existing = conn.execute("SELECT rate_usd FROM fx_rate WHERE currency=? AND rate_date=?", (currency, rate_date)).fetchone()
++    if existing is not None:
++        prev_dec = Decimal(str(existing[0]))
++    else:
++        prev_row = conn.execute("SELECT rate_usd FROM fx_rate WHERE currency=? AND rate_date < ? ORDER BY rate_date DESC LIMIT 1",
++                                (currency, rate_date)).fetchone()
++        if prev_row is None:
++            raise ValueError("no earlier rate for %s" % currency)
++        prev_dec = Decimal(str(prev_row[0]))
++    prev_canon = canon_rate(prev_dec)
++    entry_id = "fxrev:%s:%s:%s" % (currency, rate_date, new_canon)
++    if existing is not None and prev_dec == new_rate_dec:
++        return {"ok": True, "created": False, "entry_id": entry_id, "currency": currency, "rate_date": rate_date,
++                "prev_rate": prev_canon, "new_rate": new_canon, "exposure_minor": 0, "pnl_usd_minor": 0}
++    row = conn.execute(
++        "SELECT -COALESCE(SUM(l.amount_minor),0) FROM ledger_entry e JOIN ledger_line l ON l.entry_id=e.entry_id "
++        "WHERE l.account='merchant_payable' AND e.currency=? AND e.entry_date <= ?", (currency, rate_date)).fetchone()
++    exposure = int(row[0] or 0)
++    scale = Decimal(10) ** (2 - exp)
++    usd_old = (Decimal(exposure) * scale * prev_dec).quantize(Decimal(1), rounding=ROUND_HALF_UP)
++    usd_new = (Decimal(exposure) * scale * new_rate_dec).quantize(Decimal(1), rounding=ROUND_HALF_UP)
++    pnl = int(usd_new - usd_old)
++    with conn:
++        if pnl != 0:
++            ok = led.post(entry_id, "fx_revaluation", rate_date, rate_date, None, None, currency,
++                          [("fx_revaluation_reserve", pnl), ("fx_revaluation_pnl", -pnl)], None,
++                          rate_date + "T23:59:58Z")
++        else:
++            ok = True
++        conn.execute("INSERT OR REPLACE INTO fx_rate(currency, rate_date, rate_usd) VALUES(?,?,?)", (currency, rate_date, float(new_rate_dec)))
++        conn.execute("INSERT OR REPLACE INTO fx_revaluation(reval_id, currency, rate_date, prev_rate, new_rate, exposure_minor, pnl_usd_minor, entry_id) VALUES(?,?,?,?,?,?,?,?)",
++                     (entry_id, currency, rate_date, prev_canon, new_canon, exposure, pnl, entry_id))
++    return {"ok": True, "created": bool(ok), "entry_id": entry_id, "currency": currency, "rate_date": rate_date,
++            "prev_rate": prev_canon, "new_rate": new_canon, "exposure_minor": exposure, "pnl_usd_minor": pnl}
++
++
++# ---------------------------------------------------------------------------
++# Ingest
++# ---------------------------------------------------------------------------
++
++def _payment_minor(value, exp):
++    v = money_to_minor(value, exp)
++    if v <= 0:
++        raise ValueError("amount must be positive")
++    return v
++
++
++def ingest(conn, events_path):
++    led = Ledger(conn)
++    ingested = 0
++    skipped = 0
++    created = 0
++    with conn:
++        with open(events_path, "r", encoding="utf-8") as fh:
++            for lineno, raw in enumerate(fh, 1):
++                raw = raw.strip()
++                if not raw:
++                    continue
++                try:
++                    ev = json.loads(raw)
++                except ValueError as exc:
++                    raise ValueError("line %d: invalid json: %s" % (lineno, exc))
++                for field in ("event_id", "type", "created_at"):
++                    if not ev.get(field):
++                        raise ValueError("line %d: missing %s" % (lineno, field))
++                eid = "evt:" + str(ev["event_id"])
++                if conn.execute("SELECT 1 FROM ledger_entry WHERE entry_id=?", (eid,)).fetchone() is not None:
++                    skipped += 1
++                    continue
++                typ = ev["type"]
++                created_at = ev["created_at"]
++                if typ == "payment":
++                    mid = int(ev["merchant_id"])
++                    if mid not in led.merchant:
++                        raise ValueError("line %d: unknown merchant %s" % (lineno, mid))
++                    acq, mccy = led.merchant[mid]
++                    ccy = ev.get("currency") or mccy
++                    if ccy != mccy:
++                        raise ValueError("line %d: currency mismatch for merchant %s" % (lineno, mid))
++                    exp = led.exp[ccy]
++                    amt = _payment_minor(ev["amount"], exp)
++                    bdate = led.business_date(acq, created_at)
++                    fee = led.fee_minor(acq, bdate, amt)
++                    ok = led.post(eid, "payment", created_at[:10], bdate, acq, mid, ccy,
++                                  [("cash_in_transit", amt), ("merchant_payable", -(amt - fee)), ("fee_revenue", -fee)],
++                                  None, created_at)
++                elif typ == "refund":
++                    orig = str(ev.get("original_txn_id") or "")
++                    row = conn.execute("SELECT merchant_id, acquirer_id, currency, amount FROM txn WHERE txn_id=? AND type='payment'", (orig,)).fetchone()
++                    if row is None:
++                        raise ValueError("line %d: original payment %s not found" % (lineno, orig))
++                    mid, acq, ccy = int(row[0]), int(row[1]), row[2]
++                    exp = led.exp[ccy]
++                    orig_minor = money_to_minor(row[3], exp)
++                    amt = _payment_minor(ev["amount"], exp)
++                    if amt > orig_minor:
++                        raise ValueError("line %d: refund exceeds original payment" % lineno)
++                    bdate = led.business_date(acq, created_at)
++                    ok = led.post(eid, "refund", created_at[:10], bdate, acq, mid, ccy,
++                                  [("merchant_payable", amt), ("cash_in_transit", -amt)], orig, created_at)
++                else:
++                    raise ValueError("line %d: unsupported event type %s" % (lineno, typ))
++                if ok:
++                    ingested += 1
++                    created += 1
++                else:
++                    skipped += 1
++    return {"ok": True, "ingested": ingested, "skipped": skipped, "entries": created}
++
++
++# ---------------------------------------------------------------------------
++# Reports
++# ---------------------------------------------------------------------------
++
++def trial_balance(conn):
++    rows = conn.execute(
++        "SELECT l.account AS account, e.currency AS currency, "
++        "SUM(CASE WHEN l.amount_minor>0 THEN l.amount_minor ELSE 0 END) AS debit_minor, "
++        "SUM(CASE WHEN l.amount_minor<0 THEN -l.amount_minor ELSE 0 END) AS credit_minor, "
++        "SUM(l.amount_minor) AS balance_minor "
++        "FROM ledger_line l JOIN ledger_entry e ON e.entry_id=l.entry_id "
++        "GROUP BY l.account, e.currency ORDER BY l.account, e.currency").fetchall()
++    accounts = [dict(zip(("account", "currency", "debit_minor", "credit_minor", "balance_minor"), tuple(r))) for r in rows]
++    currency_totals = {}
++    for a in accounts:
++        currency_totals[a["currency"]] = currency_totals.get(a["currency"], 0) + a["balance_minor"]
++    balanced = all(total == 0 for total in currency_totals.values())
++    entry_count = conn.execute("SELECT COUNT(*) FROM ledger_entry").fetchone()[0]
++    line_count = conn.execute("SELECT COUNT(*) FROM ledger_line").fetchone()[0]
++    return {"ok": True, "balanced": bool(balanced), "accounts": accounts, "currency_totals": currency_totals,
++            "entry_count": entry_count, "line_count": line_count}
++
++
++def conversion_diff(conn):
++    rows = conn.execute("SELECT merchant_id, currency, legacy_balance_minor, adjustment_minor, ledger_balance_minor, diff_minor "
++                        "FROM conversion_diff ORDER BY merchant_id, currency").fetchall()
++    out = [dict(zip(("merchant_id", "currency", "legacy_balance_minor", "adjustment_minor", "ledger_balance_minor", "diff_minor"), tuple(r))) for r in rows]
++    total_abs = sum(abs(r["diff_minor"]) for r in out)
++    return {"ok": True, "all_zero": total_abs == 0, "total_abs_diff_minor": total_abs, "row_count": len(out), "rows": out}
++
++
++def reconciliation(conn, acquirer_id, business_date):
++    date.fromisoformat(business_date)
++    ledger = _aggregate_flow(conn, acquirer_id, business_date)
++    led_map = {}
++    for r in ledger:
++        gross, fee = int(r[2] or 0), int(r[3] or 0)
++        led_map[(int(r[0]), r[1])] = (gross, fee, gross - fee)
++    set_map = {}
++    for r in conn.execute(
++            "SELECT sl.merchant_id, sl.currency, sl.gross_minor, sl.fee_minor, sl.net_minor FROM settlement_line sl "
++            "JOIN settlement_batch sb ON sb.batch_id=sl.batch_id WHERE sb.acquirer_id=? AND sb.business_date=?",
++            (acquirer_id, business_date)):
++        k = (int(r[0]), r[1])
++        prev = set_map.get(k, (0, 0, 0))
++        set_map[k] = (prev[0] + int(r[2]), prev[1] + int(r[3]), prev[2] + int(r[4]))
++    rows = []
++    matched_all = True
++    for k in sorted(set(led_map) | set(set_map)):
++        lg = led_map.get(k, (0, 0, 0))
++        st = set_map.get(k)
++        if st is None:
++            ok = False
++            st_out = (None, None, None)
++        else:
++            st_out = st
++            ok = tuple(lg) == tuple(st)
++        matched_all = matched_all and ok
++        rows.append({"merchant_id": k[0], "currency": k[1], "ledger_gross_minor": lg[0], "ledger_fee_minor": lg[1],
++                     "ledger_net_minor": lg[2], "settled_gross_minor": st_out[0], "settled_fee_minor": st_out[1],
++                     "settled_net_minor": st_out[2], "matched": bool(ok)})
++    return {"ok": True, "acquirer_id": acquirer_id, "business_date": business_date, "matched": bool(matched_all and rows),
++            "row_count": len(rows), "rows": rows}
++
++
++# ---------------------------------------------------------------------------
++# Additional cross-checks used by tooling (not part of the solver contract)
++# ---------------------------------------------------------------------------
++
++def ledger_invariants(conn):
++    bad_entries = conn.execute(
++        "SELECT entry_id, SUM(amount_minor) AS s FROM ledger_line GROUP BY entry_id HAVING s != 0").fetchall()
++    orphan_lines = conn.execute("SELECT COUNT(*) FROM ledger_line l LEFT JOIN ledger_entry e ON e.entry_id=l.entry_id WHERE e.entry_id IS NULL").fetchone()[0]
++    bad_currency = conn.execute(
++        "SELECT COUNT(*) FROM ledger_line l JOIN ledger_entry e ON e.entry_id=l.entry_id WHERE typeof(l.amount_minor) != 'integer'").fetchone()[0]
++    return {"unbalanced_entries": len(bad_entries), "orphan_lines": orphan_lines, "non_integer_lines": bad_currency}

@@ -1,0 +1,9 @@
+M0 PASS starter seeds 288 txns, v2 daily report and legacy help work, no v4 objects
+M1 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+M2 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+M3 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+M4 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+M5 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+M6 FAIL WORKSPACE FAIL groups=0/3 tests=5 reward=0 seconds=3.19
+M7 FAIL ('', "usage: velapay [-h] {init,report,refund,import-settlement,reconcile} ...\nvelapay: error: argument command: invalid choice: 'migrate' (choose from 'init', 'report', 'refund', 'import-settlement', 'reconcile')\n")
+CHECKPOINTS INITIAL ok: only M0 passes (1/8)

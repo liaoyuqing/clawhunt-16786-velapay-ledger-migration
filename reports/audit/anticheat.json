@@ -1,0 +1,119 @@
+{
+ "agent": "AlpineForge",
+ "checks": {
+  "alt_seed_grading": {
+   "adjustments": 90,
+   "days": 60,
+   "log": "reports/audit/alt-seed.log",
+   "merchants": 23,
+   "payments": 1900,
+   "result_json": "reports/audit/alt-seed.json",
+   "reward": 1.0,
+   "seconds": 10.55,
+   "seed": "20261231",
+   "tests": 28
+  },
+  "dynamic_evidence": {
+   "baseline_reward": 1,
+   "baseline_tests": 28,
+   "mutation_killed": 14,
+   "mutation_seconds": 126.97,
+   "mutation_total": 14,
+   "reference_sha256": "12281a8adcf7ebb6534d98b57a0f50298f2f698f1fb22316d87f59d223cff6ef"
+  },
+  "isolation": {
+   "note": "reference patch only changes the CLI and adds the v4 module; no tests or verifier files",
+   "patch_touches": [
+    "velapay/cli.py",
+    "velapay/v4.py"
+   ],
+   "staged_file_count": 8,
+   "staged_files": [
+    "README.md",
+    "requirements.txt",
+    "velapay/__init__.py",
+    "velapay/cli.py",
+    "velapay/db.py",
+    "velapay/legacy.py",
+    "velapay/seed.py",
+    "velapay/v4.py"
+   ]
+  },
+  "leak_scan": {
+   "files_scanned": 8,
+   "hits": 0,
+   "needles": [
+    "velapay.v4",
+    "solution.patch",
+    "solution.patch",
+    "oracle",
+    "tests.test_",
+    "verifier/grade",
+    "20261111",
+    "test_contract",
+    "test_invariants",
+    "test_regression"
+   ],
+   "sha256": {
+    "environment/README.md": "b642fe899183474a33fb867e6459a795b48f0f21c2847a36dadf85b991ae2a54",
+    "environment/requirements.txt": "3977cb9fe11883cf10f9cce4a1b6cc2575957d00d26a58f7466ad6133b0c3670",
+    "environment/velapay/__init__.py": "96c749925cbf26ec617c7db5c9fb886e6a7dcd8d0681176ddc698fe41ae49e71",
+    "environment/velapay/cli.py": "f98441a98ccfb19d81ee30b3068a3a7a91f4771b8aaefa61976918e41cf84e11",
+    "environment/velapay/db.py": "325321a156920983ba8086845820a9fc5b12566d06245a5ec6a911b17c7da371",
+    "environment/velapay/legacy.py": "bc4b408133d6df05e1f5ca23978f52f1a90a48c44784f013ab9479501a6a68a2",
+    "environment/velapay/seed.py": "4089a4a96880b5cfe770594b304f31832ff18ee36f15071471449a8e2a19a84f",
+    "instruction.md": "35b65596fc8648521a75da4618deef2a051e12defe51ae526ffc60b0e4d28e08"
+   }
+  },
+  "seed_separation": {
+   "hidden_defaults": {
+    "adjustments": 600,
+    "days": 90,
+    "merchants": 48,
+    "payments": 13000
+   },
+   "hidden_test_seed": "20261111",
+   "public_defaults": {
+    "adjustments": 11000,
+    "days": 90,
+    "merchants": 220,
+    "payments": 407000
+   },
+   "public_seed": "20251001"
+  },
+  "stdlib_only": {
+   "files_scanned": 12,
+   "imports": [
+    "argparse",
+    "ast",
+    "collections",
+    "datetime",
+    "decimal",
+    "grade",
+    "hashlib",
+    "json",
+    "os",
+    "pathlib",
+    "random",
+    "re",
+    "shutil",
+    "sqlite3",
+    "subprocess",
+    "sys",
+    "tempfile",
+    "tests",
+    "time",
+    "unittest"
+   ],
+   "network_imports": 0,
+   "third_party": 0
+  }
+ },
+ "checks_passed": 6,
+ "checks_total": 6,
+ "failures": [],
+ "order": 16786,
+ "passed": true,
+ "schema": "velapay.anticheat.v1",
+ "utc": "2026-12-25T14:06:18Z"
+}
