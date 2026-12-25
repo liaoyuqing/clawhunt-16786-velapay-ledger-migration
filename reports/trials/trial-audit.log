@@ -3,8 +3,9 @@ AUDIT CHECK leak_scan        PASS
 AUDIT CHECK stdlib_only      PASS
 AUDIT CHECK seed_separation  PASS
 AUDIT CHECK mutation_evidence PASS
-alt-seed grading: seed=20261231 seconds=13.85 tests=28 reward=1
+alt-seed grading: seed=20261231 seconds=9.21 tests=28 reward=1
 AUDIT CHECK alt_seed         PASS
 AUDIT PASS checks=6/6 alt_seed=20261231 mutants=14/14
+TRIAL_METRICS round=1 steps=36 step_seconds=1085.687 wall_seconds=1089.492 tokens_total=3258430 input_tokens=239129 cache_read_tokens=2867712 output_tokens=151589 tool_call_count=35 tool_wait_seconds=169.246 inner_dispatch_count=50 inner_dispatch_wall_seconds=167.048 pwsh_jobs=23 pwsh_job_wait_seconds=155.759
 TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered (>=1 real model trial + PASS audit)
-TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE proposed 3 flagship + 1 light met=1/4 (flagship=0, light=1; missing_flagship=3, missing_light=0); tokens=unavailable; tool_wait_seconds=unavailable; isolation_kind=directory (container not used); exact_tool_call_count=unavailable (estimate only)
+TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE proposed 3 flagship + 1 light met=1/4 (flagship=0, light=1; missing_flagship=3, missing_light=0); isolation_kind=directory (container not used); docker_image_not_built (no container-level evidence)

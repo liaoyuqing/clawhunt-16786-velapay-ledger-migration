@@ -14,6 +14,7 @@ strict="${STRICT_PROPOSAL:-0}"
 "$PY" "$repo/scripts/audit_anticheat.py" || { echo "TRIAL_AUDIT FAIL anticheat audit failed"; exit 1; }
 
 "$PY" - "$repo" "$strict" <<'PY'
+import hashlib
 import json
 import sys
 from datetime import datetime
@@ -59,11 +60,65 @@ for path in files:
         if toks != 'unavailable':
             if not isinstance(toks, dict):
                 raise ValueError('tokens must be an object or the literal unavailable')
-            for key in ('input', 'output', 'cache_read', 'cache_write', 'reasoning'):
+            for key in ('input', 'cache_read', 'output', 'total'):
                 if not isinstance(toks.get(key), int) or isinstance(toks.get(key), bool) or toks.get(key) < 0:
                     raise ValueError('tokens.%s must be a non-negative integer' % key)
+            if toks['total'] != toks['input'] + toks['cache_read'] + toks['output']:
+                raise ValueError('tokens.total must equal input + cache_read + output')
             if toks['input'] + toks['output'] <= 0:
                 raise ValueError('tokens.input + tokens.output must be positive (zero-token attempt is not a trial)')
+        calls = rec.get('tool_call_count')
+        if calls != 'unavailable':
+            if not isinstance(calls, int) or isinstance(calls, bool) or calls < 0:
+                raise ValueError('tool_call_count must be a non-negative integer or the literal unavailable')
+        host = rec.get('host_metrics')
+        if host is not None:
+            if not isinstance(host, dict):
+                raise ValueError('host_metrics must be an object when present')
+            for key in ('steps',):
+                if not isinstance(host.get(key), int) or isinstance(host.get(key), bool) or host.get(key) < 0:
+                    raise ValueError('host_metrics.%s must be a non-negative integer' % key)
+            if not isinstance(host.get('step_seconds'), (int, float)) or isinstance(host.get('step_seconds'), bool) or host['step_seconds'] < 0:
+                raise ValueError('host_metrics.step_seconds must be non-negative')
+        if 'transcript_metrics' in rec:
+            rel_metrics = rec['transcript_metrics']
+            if not isinstance(rel_metrics, str) or not rel_metrics:
+                raise ValueError('transcript_metrics path is required')
+            mp = (root / rel_metrics).resolve()
+            if root.resolve() not in mp.parents or not mp.is_file() or mp.stat().st_size == 0:
+                raise ValueError('transcript_metrics must point to a non-empty file inside the repo')
+            raw = mp.read_bytes()
+            if rec.get('transcript_metrics_sha256') != hashlib.sha256(raw).hexdigest():
+                raise ValueError('transcript_metrics_sha256 does not match the metrics file')
+            mj = json.loads(raw.decode('utf-8'))
+            if mj.get('turn_start_utc') != rec.get('started_at') or mj.get('turn_end_utc') != rec.get('ended_at'):
+                raise ValueError('started_at/ended_at must match transcript_metrics turn bounds')
+            if abs(float(mj.get('wall_seconds')) - duration) > 0.002:
+                raise ValueError('duration_seconds must match transcript_metrics wall_seconds')
+            mt = mj['totals']
+            if isinstance(toks, dict):
+                expected = {'input': mt['input_tokens'], 'cache_read': mt['cache_read_tokens'],
+                            'output': mt['output_tokens'], 'total': mt['total_tokens']}
+                if toks != expected:
+                    raise ValueError('tokens must match transcript_metrics totals')
+            if wait != 'unavailable' and abs(float(wait) - float(mj['top_level_tool_calls']['wall_seconds'])) > 0.002:
+                raise ValueError('tool_wait_seconds must match transcript_metrics top_level_tool_calls.wall_seconds')
+            if calls != 'unavailable' and calls != mj['top_level_tool_calls']['count']:
+                raise ValueError('tool_call_count must match transcript_metrics top_level_tool_calls.count')
+            if host is not None:
+                if host.get('steps') != len(mj['steps']):
+                    raise ValueError('host_metrics.steps must match transcript_metrics steps length')
+                sum_steps = sum(float(step['duration_s']) for step in mj['steps'])
+                if abs(float(host.get('step_seconds')) - sum_steps) > 0.01:
+                    raise ValueError('host_metrics.step_seconds must match the sum of step durations')
+                if sum(step['total_tokens'] for step in mj['steps']) != mt['total_tokens']:
+                    raise ValueError('transcript metrics step total tokens do not sum to totals.total_tokens')
+            if 'step_table' in rec:
+                sp = (root / rec['step_table']).resolve()
+                if root.resolve() not in sp.parents or not sp.is_file() or sp.stat().st_size == 0:
+                    raise ValueError('step_table must point to a non-empty file inside the repo')
+                if len(sp.read_text(encoding='utf-8').splitlines()) != len(mj['steps']) + 1:
+                    raise ValueError('step_table must have one header plus one row per step')
         if rec.get('workspace_isolated') is not True:
             raise ValueError('workspace_isolated must be true (directory-level isolation at minimum)')
         if not isinstance(rec.get('isolation_kind'), str) or not rec['isolation_kind'].strip():
@@ -94,6 +149,24 @@ if not valid:
     print('TRIAL_AUDIT INCOMPLETE records=0 flagship=0 light=0 required_core=1 (any tier); no valid model-trial round recorded')
     raise SystemExit(3)
 
+def compact(value):
+    if isinstance(value, float):
+        return ('%.3f' % value).rstrip('0').rstrip('.')
+    return str(value)
+
+
+for rec in valid:
+    if isinstance(rec.get('tokens'), dict):
+        t = rec['tokens']
+        hm = rec.get('host_metrics') or {}
+        inner = hm.get('inner_ptc_dispatches') or {}
+        jobs = hm.get('pwsh_jobs') or {}
+        print('TRIAL_METRICS round=%s steps=%s step_seconds=%s wall_seconds=%s tokens_total=%d input_tokens=%d cache_read_tokens=%d output_tokens=%d tool_call_count=%s tool_wait_seconds=%s inner_dispatch_count=%s inner_dispatch_wall_seconds=%s pwsh_jobs=%s pwsh_job_wait_seconds=%s'
+              % (rec.get('round'), hm.get('steps'), compact(hm.get('step_seconds')), compact(rec.get('duration_seconds')),
+                 t['total'], t['input'], t['cache_read'], t['output'], rec.get('tool_call_count'),
+                 compact(rec.get('tool_wait_seconds')), inner.get('count'), compact(inner.get('wall_seconds')),
+                 jobs.get('count'), compact(jobs.get('wall_seconds'))))
+
 print('TRIAL_AUDIT CORE PASS records=%d flagship=%d light=%d official_ac5=covered (>=1 real model trial + PASS audit)'
       % (len(valid), flagship, light))
 
@@ -111,7 +184,9 @@ dirs = sorted({r.get('isolation_kind') for r in valid if r.get('isolation_kind')
 if dirs:
     gaps.append('isolation_kind=' + ','.join(dirs) + ' (container not used)')
 if any(r.get('tool_call_count') == 'unavailable' for r in valid):
-    gaps.append('exact_tool_call_count=unavailable (estimate only)')
+    gaps.append('exact_tool_call_count=unavailable')
+if any(r.get('container_image_built') is not True for r in valid):
+    gaps.append('docker_image_not_built (no container-level evidence)')
 
 if gaps:
     print('TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE ' + '; '.join(gaps))
@@ -120,7 +195,7 @@ if gaps:
     raise SystemExit(0)
 
 total_seconds = sum(r['duration_seconds'] for r in valid)
-total_tokens = sum(r['tokens']['input'] + r['tokens']['output'] for r in valid)
+total_tokens = sum(r['tokens']['total'] for r in valid)
 print('TRIAL_AUDIT PASS records=%d flagship=%d light=%d total_seconds=%.1f total_tokens=%d'
       % (len(valid), flagship, light, total_seconds, total_tokens))
 raise SystemExit(0)

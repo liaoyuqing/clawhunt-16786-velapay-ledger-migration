@@ -7,14 +7,22 @@
  "model": "deepseek-v4.1-flash",
  "workspace_prepared_at": "2026-12-25T14:08:45.413Z",
  "spawned_at": "2026-12-25T14:09:36Z",
- "started_at": "2026-12-25T14:09:58Z",
- "ended_at": "2026-12-25T14:27:16Z",
- "duration_seconds": 1038,
+ "started_at": "2026-12-25T14:09:33.966Z",
+ "ended_at": "2026-12-25T14:27:43.458Z",
+ "duration_seconds": 1089.492,
+ "timing_basis": "Authoritative host session window: turn_start_utc=2026-12-25T14:09:33.966Z, turn_end_utc=2026-12-25T14:27:43.458Z, wall_seconds=1089.492 from transcript-metrics.json. The candidate worklog first/last clocks (1038 s) are retained as candidate_worklog_span but are not the reported duration.",
+ "candidate_worklog_span": {
+  "first_clock": "2026-12-25T14:09:58Z",
+  "last_clock": "2026-12-25T14:27:16Z",
+  "seconds": 1038,
+  "note": "candidate worklog clock span; superseded for authoritative duration by the host session turn window"
+ },
  "status": "completed",
  "result": "pass",
  "reward": 1,
  "trial_workspace": "E:/AI接单/Clawhunt-3/delivery/work/16786/trials/run-1/repo (original working copy; final workspace archived under reports/trials/run-1/workspace)",
  "isolation": "directory-level (not container); instruction-enforced; subagent host had unrestricted filesystem tools",
+ "container_image_built": false,
  "initial_files": [
   "README.md",
   "instruction.md",
@@ -40,11 +48,83 @@
   "velapay/selftest_v4.py": "6cd0b1880b031901021d734cc55fd7a94accd619e90773448cb7bdfd64aca23c",
   "velapay/v4.py": "09ac4a69ebc183d435220b8b46dcad9c7036e58b08e0a1800071a49c74881616"
  },
- "tokens": "unavailable",
- "tool_wait_seconds": "unavailable",
- "tool_call_estimate": "about 60-65 top-level run_code calls (not independently counted)",
+ "tokens": {
+  "input": 239129,
+  "cache_read": 2867712,
+  "output": 151589,
+  "total": 3258430
+ },
+ "tokens_note": "input is new (uncached) input tokens; total = input + cache_read + output. The source reports no separate cache_write or reasoning token counters, so none are invented.",
+ "tool_wait_seconds": 169.246,
+ "tool_wait_basis": "tool_wait_seconds is top_level_tool_calls.wall_seconds from host session metrics: sum of wall time for 35 top-level run_code calls. It includes nested PTC dispatch and tool execution; it is not pure idle wait and not model thinking time.",
+ "tool_call_count": 35,
+ "tool_call_count_basis": "Exact count of top-level run_code calls from host session metrics. Counted separately: 36 model steps, 50 inner PTC dispatches, and 23 asynchronous pwsh jobs.",
+ "host_metrics": {
+  "steps": 36,
+  "step_seconds": 1085.687,
+  "steps_with_usage": 36,
+  "top_level_tool_calls": {
+   "count": 35,
+   "wall_seconds": 169.246,
+   "by_name": {
+    "run_code": {
+     "count": 35,
+     "ms": 169246
+    }
+   }
+  },
+  "inner_ptc_dispatches": {
+   "count": 50,
+   "wall_seconds": 167.048,
+   "by_name": {
+    "pwsh": {
+     "count": 23,
+     "ms": 166084
+    },
+    "read": {
+     "count": 17,
+     "ms": 88
+    },
+    "write": {
+     "count": 4,
+     "ms": 91
+    },
+    "edit": {
+     "count": 3,
+     "ms": 45
+    },
+    "compress": {
+     "count": 1,
+     "ms": 36
+    },
+    "glob": {
+     "count": 1,
+     "ms": 595
+    },
+    "send_message": {
+     "count": 1,
+     "ms": 109
+    }
+   }
+  },
+  "pwsh_jobs": {
+   "count": 23,
+   "wall_seconds": 155.759
+  },
+  "source": "reports/trials/run-1/transcript-metrics.json"
+ },
+ "transcript_metrics": "transcript-metrics.json",
+ "transcript_metrics_sha256": "9bf2fbedf8c042fc82b2be41d86c0e523aefa6c6f8d74ddaff27267cb8baacfc",
+ "step_table": "transcript-steps.csv",
+ "raw_session_archive": {
+  "path": "D:/ai/dsh/home/sessions/--E-AI~63A5~5355--/5fc02cac-5a4c-4dc9-8eea-1fb4e7fd1239/session.v4.jsonl.zstd",
+  "bytes": 559789,
+  "sha256": "2fd54038698c5e839dcfe15c8135fe1b72e74d1389125729c63cde392948f823",
+  "included_in_repo": false,
+  "note": "Host session archive retained outside the delivery; the derived metrics JSON and step CSV are archived here. Source hash was checked against the archive."
+ },
  "grader": "../rounds/round-1.grader.json",
  "transcript": "../rounds/round-1.transcript.md",
  "spawn_attempt": "attempt.txt (first depth-1 tools.subagent attempt was rejected; lead spawned the same trial from root context; candidate then ran to completion)",
- "notes": "The candidate TRIAL-WORKLOG.md says it used only stdlib/sqlite3 and never accessed files outside the trial directory; this is self-report, not independently verified from tool events."
+ "notes": "The candidate TRIAL-WORKLOG.md says it used only stdlib/sqlite3 and never accessed files outside the trial directory; this is self-report, not independently verified from raw tool events. Token and tool counts above come from the host session record, not from that worklog."
 }

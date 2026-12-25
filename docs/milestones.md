@@ -64,7 +64,7 @@ bash checkpoints/run_all.sh --initial
 
 ## 5. 时间、等待与 token 记录（交付过程与模型试做）
 
-交付代理的墙钟时间取自工具调用时间戳（UTC+8，2026-12-25）；宿主未暴露逐轮 token 计数，因此不编造数字。模型试做 round 1 的精确 UTC 时间戳与字段见 `reports/trials/rounds/round-1.json`。
+交付代理的墙钟时间取自工具调用时间戳（UTC+8，2026-12-25），没有自己的逐轮 token 计数。模型试做 round 1 的权威时间窗口、36 个 step、token 与工具计数见 `reports/trials/run-1/transcript-metrics.json` 和 `transcript-steps.csv`；`reports/trials/rounds/round-1.json` 的 `started_at`/`ended_at`/`duration_seconds` 以宿主 turn 窗口为准。
 
 | 阶段 | 开始–结束 | 约耗时 | 说明 |
 |---|---|---|---|
@@ -72,7 +72,7 @@ bash checkpoints/run_all.sh --initial
 | M1/M2/M3/M4 参考解与三组测试 | 12-25 21:32–21:47（UTC+8） | 约 15 分钟 | v4 实现、28 个测试从红到绿、修正日切/期初/费用与结算口径 |
 | M6 判分器、补丁 | 12-25 21:46–21:47（UTC+8） | 约 2 分钟 | grade.py（含自写 unified-diff applier）、solution.patch、REFERENCE/EMPTY 实跑 |
 | M7 文档/变异/检查点/首次审计 | 12-25 21:47–22:05（UTC+8） | 约 18 分钟 | 14 变异、检查点、清单、审计；精确实测时间见各报告文件 |
-| AC5 round 1：light 模型试做 | 12-25 14:09:58Z–14:27:16Z（UTC） | 1038 秒 | 模型 deepseek-v4.1-flash（opencode1010）；UTC 起止见 round-1.json |
+| AC5 round 1：light 模型试做 | 12-25 14:09:33.966Z–14:27:43.458Z（UTC） | 1089.492 秒 | 模型 deepseek-v4.1-flash（opencode1010）；36 steps 合计 1085.687 s；worklog 的 1038 s 仅作历史参考，见 round-1.json |
 | AC5 round 1：隐藏判分与归档 | 12-25 22:28–22:35（UTC+8） | 约 7 分钟 | Python 3.12.10 在干净副本判分 10.67 s；归档与同步 trial-audit.log |
 
-Token：交付代理宿主接口没有提供 token 用量字段；round 1 的 `tokens`、`tool_wait_seconds`、精确 `tool_call_count` 也均由宿主记作 `unavailable`。唯一工具使用估计来自 lead 转述的约 60–65 次顶层 run_code 调用，不作为精确计数。`reports/ac3/mutation-summary.json` 记录每个变异的墙钟秒数，`reports/ac2/*.json` 记录每组测试秒数。试做成本无法给出。
+Round 1 用量（来自宿主 session 记录）：36 steps（均有 usage），步累计 1085.687 s；3,258,430 tokens = 新输入 239,129 + 缓存读 2,867,712 + 输出 151,589；顶层 run_code 35 次/169.246 s；内层 PTC dispatch 50 次/167.048 s；pwsh 后台作业 23 个/155.759 s。`tool_wait_seconds` 是顶层工具墙钟（含嵌套 dispatch 与执行），不是纯空闲等待。`reports/ac3/mutation-summary.json` 记录每个变异的墙钟秒数，`reports/ac2/*.json` 记录每组测试秒数。

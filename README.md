@@ -61,10 +61,10 @@ bash scripts/trial_audit.sh
 | AC2 | 参考解通过、空提交不通过 | PASS：3.11.9 下 `REFERENCE PASS groups=3/3 tests=28 reward=1`（10.89 s）；`EMPTY FAIL groups=0/3 tests=5 reward=0`（2.85 s）；3.12.10 复跑参考解也 28/28、reward=1（8.73 s） | `reports/ac2/` |
 | AC3 | 变异测试验证 | PASS：14/14 单点语义变异被杀，0 存活，126.97 s，逐变异记录 | `reports/ac3/mutation-summary.json` |
 | AC4 | 里程碑 + 依赖图 + 每里程碑检查点 | PASS：参考树 8/8；初态 1/8（仅 M0）；每个检查点独立临时库/独立进程、缺前置即 FAIL 而非 SKIP | `docs/milestones.md`、`docs/dependency-graph.svg`、`reports/ac4/`、`reports/checkpoints/` |
-| AC5 | 官方核心：一次模型试做 + 反作弊审计；提案另写 3 旗舰+1 轻量、容器隔离、token 分栏 | **官方核心覆盖 / 提案未全量**：1 次真实轻量试做（deepseek-v4.1-flash，1038 s）经隐藏判分 `WORKSPACE PASS groups=3/3 tests=28 reward=1`；反作弊审计 6/6 PASS；`TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered`（exit 0）。提案缺 3 旗舰轮、容器隔离（实际目录级）、tokens/tool_wait 分项（unavailable）；脚本显式打印 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 时 exit 3 | `docs/trial-audit.md`、`reports/audit/`、`reports/trials/` |
+| AC5 | 官方核心：一次模型试做 + 反作弊审计；提案另写 3 旗舰+1 轻量、容器隔离、token 分栏 | **官方核心覆盖 / 提案未全量**：1 次真实轻量试做（deepseek-v4.1-flash，宿主 turn 1089.492 s，36 steps，3,258,430 tokens；35 次顶层工具调用/169.246 s）经隐藏判分 `WORKSPACE PASS groups=3/3 tests=28 reward=1`；反作弊审计 6/6 PASS；`TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered`（exit 0）。提案缺 3 旗舰轮、容器隔离（实际目录级、Docker 镜像未实构）、容器级证据；token、工具墙钟与精确调用数已实测，见 `reports/trials/run-1/transcript-metrics.json` 与 `transcript-steps.csv`；脚本显式打印 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 时 exit 3 | `docs/trial-audit.md`、`reports/audit/`、`reports/trials/` |
 | AC6 | 来源与授权说明 | PASS：`SOURCES PASS`；Apache-2.0 LICENSE、NOTICE、THIRD_PARTY、provenance、CycloneDX SBOM、sha256 清单、卫生扫描 | `reports/ac6/`、`docs/provenance.md`、`docs/sbom.cdx.json` |
 
-两种解释器的数据内容一致，但公开 seed 的 SQLite dump 哈希不同（`b577…` 对 `926b…`）：Python 3.12 的 `sum()` 浮点补偿求和改变了 v2 结算 REAL 列尾数（例如 182.05 对 182.04999999999998）。同一解释器内三次冷启完全一致，两版本参考解均 28/28；这不是跨版本字节级可复现性声明。详细复现入口、操作、预期/实测值、每条 AC 的归属、已知缺口见交付级 `REVIEW.md`（同单工作目录）与 `docs/trial-audit.md`。
+两种解释器的数据内容一致，但公开 seed 的 SQLite dump 哈希不同（`b577…` 对 `926b…`）：Python 3.12 的 `sum()` 浮点补偿求和改变了 v2 结算 REAL 列尾数（例如 182.05 对 182.04999999999998）。同一解释器内三次冷启完全一致，两版本参考解均 28/28；这不是跨版本字节级可复现性声明。AC5 round 1 的 token、step 与工具用量见 `docs/trial-audit.md` 第 1.1 节、`reports/trials/run-1/transcript-metrics.json` 和 `reports/trials/run-1/transcript-steps.csv`（36 行逐 step）。详细复现入口、操作、预期/实测值、每条 AC 的归属、已知缺口见交付级 `REVIEW.md`（同单工作目录）与 `docs/trial-audit.md`。
 
 ## 5. 许可、来源与改动
 
@@ -72,7 +72,7 @@ bash scripts/trial_audit.sh
 
 ## 6. 已知缺口（如实记录）
 
-1. **AC5 提案扩展未全量达成，官方核心已覆盖**：只完成 1 个真实轻量轮（`deepseek-v4.1-flash`，UTC 2026-12-25 14:09:58Z–14:27:16Z，1038 s），另 3 个提案旗舰轮未执行；无 token 计数（unavailable）、无工具等待秒数（unavailable）；隔离是目录级（同机完整工具权限）而非容器，候选自述未越界但无 raw tool-event 可独立证明。`trial_audit.sh` 默认输出 CORE PASS 并同时输出 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 返回 3。早先 DSH/Claude 凭据失败与 depth-1 派发失败记录保留在 `reports/audit/`、`reports/trials/run-1/attempt.txt`。
+1. **AC5 提案扩展未全量达成，官方核心已覆盖**：只完成 1 个真实轻量轮（`deepseek-v4.1-flash`，UTC 2026-12-25 14:09:33.966Z–14:27:43.458Z，宿主墙钟 1089.492 s，36 steps，3,258,430 tokens = 239,129 新输入 + 2,867,712 缓存读 + 151,589 输出；35 次顶层 run_code/169.246 s；50 次内层 dispatch/167.048 s），另 3 个提案旗舰轮未执行。token、工具墙钟与精确调用数已从宿主 session 记录恢复并对齐 metrics；隔离仍是目录级（同机完整工具权限，无容器，Docker 镜像未实构），候选自述未越界，但没有可逐条复核的 raw tool-event 可独立证明。`trial_audit.sh` 默认输出 CORE PASS 并同时输出 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 返回 3。早先 DSH/Claude 凭据失败与 depth-1 派发失败记录保留在 `reports/audit/`、`reports/trials/run-1/attempt.txt`。
 2. **Docker 镜像未实构**：daemon 不可达；`check_env` 验证的是宿主 CPython 3.11.9/SQLite 3.45.1 与 3.12.10/SQLite 3.49.1 上的确定性复现和材料化树隔离，未产出镜像 digest，也没有容器级试做。
 3. **投标措辞偏差**：提案列过 pytest/mutmut 作为工具候选，最终实现未使用它们（改用 stdlib）；这是工具替换，不改变交付物或验收数字。
 4. **AC4 检查点差异**：投标写“缺前置 SKIP(3)”，最终实现为缺前置即 FAIL；每个检查点独立重建前置并真实执行，见 `docs/milestones.md` 第 2 节注。
