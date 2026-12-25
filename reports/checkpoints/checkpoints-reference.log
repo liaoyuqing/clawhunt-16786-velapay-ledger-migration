@@ -1,0 +1,9 @@
+M0 PASS starter seeds 288 txns, v2 daily report and legacy help work, no v4 objects
+M1 PASS double-entry kernel: 6 accounts, >=4 append-only triggers, balanced trial balance
+M2 PASS replayed 288 txns (24 adjustments) into 297 entries with openings intact
+M3 PASS fee revenue equals effective-plan oracle in 3 currencies; conversion diff all zero over 10 rows
+M4 PASS migrate/settle/revalue replays are no-ops (entries stay 299)
+M5 PASS reconciliation matches 4 groups, flags a 1-minor-unit tamper and an unsettled day
+M6 PASS verifier grades this tree: WORKSPACE PASS groups=3/3 tests=28 reward=1 seconds=10.12
+M7 PASS delivery pack complete: 14/14 mutants killed, reference/empty/bundle logs present, tree migrates
+CHECKPOINTS PASS 8/8

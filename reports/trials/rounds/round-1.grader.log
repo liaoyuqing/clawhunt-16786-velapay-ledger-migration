@@ -1,0 +1,51 @@
+# trial round-1 grader log | interpreter D:/Python312/python.exe (Python 3.12.10) | hidden seed 20261111 | wall_seconds=10.77 exit=0
+===== contract =====
+test_bad_commands_return_json_error_and_exit_two (tests.test_contract.MigratedContractTests.test_bad_commands_return_json_error_and_exit_two) ... ok
+test_business_dates_follow_acquirer_calendar (tests.test_contract.MigratedContractTests.test_business_dates_follow_acquirer_calendar) ... ok
+test_conversion_diff_is_zero_and_matches_oracle (tests.test_contract.MigratedContractTests.test_conversion_diff_is_zero_and_matches_oracle) ... ok
+test_every_entry_is_balanced_and_complete (tests.test_contract.MigratedContractTests.test_every_entry_is_balanced_and_complete) ... ok
+test_fee_revenue_matches_effective_plan (tests.test_contract.MigratedContractTests.test_fee_revenue_matches_effective_plan) ... ok
+test_ingest_appends_once_and_posts_correct_entries (tests.test_contract.MigratedContractTests.test_ingest_appends_once_and_posts_correct_entries) ... ok
+test_migrate_counts_match_database (tests.test_contract.MigratedContractTests.test_migrate_counts_match_database) ... ok
+test_opening_balances_are_migrated (tests.test_contract.MigratedContractTests.test_opening_balances_are_migrated) ... ok
+test_payout_dates_skip_holidays_and_weekends (tests.test_contract.MigratedContractTests.test_payout_dates_skip_holidays_and_weekends) ... ok
+test_refunds_and_chargebacks_replay_without_rewriting_history (tests.test_contract.MigratedContractTests.test_refunds_and_chargebacks_replay_without_rewriting_history) ... ok
+test_revaluation_uses_ledger_exposure_and_is_idempotent (tests.test_contract.MigratedContractTests.test_revaluation_uses_ledger_exposure_and_is_idempotent) ... ok
+test_schema_v4_tables_and_version (tests.test_contract.MigratedContractTests.test_schema_v4_tables_and_version) ... ok
+test_second_migrate_is_idempotent (tests.test_contract.MigratedContractTests.test_second_migrate_is_idempotent) ... ok
+test_settle_is_idempotent_and_amounts_reconcile (tests.test_contract.MigratedContractTests.test_settle_is_idempotent_and_amounts_reconcile) ... ok
+test_trial_balance_report_matches_ledger (tests.test_contract.MigratedContractTests.test_trial_balance_report_matches_ledger) ... ok
+
+----------------------------------------------------------------------
+Ran 15 tests in 4.398s
+
+OK
+
+===== invariants =====
+test_append_only_triggers_reject_edit_and_delete (tests.test_invariants.PipelineInvariants.test_append_only_triggers_reject_edit_and_delete) ... ok
+test_ledger_cash_matches_independent_oracle (tests.test_invariants.PipelineInvariants.test_ledger_cash_matches_independent_oracle) ... ok
+test_ledger_payable_matches_independent_oracle (tests.test_invariants.PipelineInvariants.test_ledger_payable_matches_independent_oracle) ... ok
+test_reconciliation_flags_a_tampered_settlement_amount (tests.test_invariants.PipelineInvariants.test_reconciliation_flags_a_tampered_settlement_amount) ... ok
+test_rerunning_settle_and_ingest_is_a_noop (tests.test_invariants.PipelineInvariants.test_rerunning_settle_and_ingest_is_a_noop) ... ok
+test_revaluation_row_and_entry_are_balanced (tests.test_invariants.PipelineInvariants.test_revaluation_row_and_entry_are_balanced) ... ok
+test_settlement_lines_and_journals_match_oracle (tests.test_invariants.PipelineInvariants.test_settlement_lines_and_journals_match_oracle) ... ok
+test_trial_balance_and_integrity_after_pipeline (tests.test_invariants.PipelineInvariants.test_trial_balance_and_integrity_after_pipeline) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 2.847s
+
+OK
+
+===== regression =====
+test_cli_help_lists_v2_and_v4_commands (tests.test_regression.LegacyRegression.test_cli_help_lists_v2_and_v4_commands) ... ok
+test_daily_report_is_identical_before_and_after_migration (tests.test_regression.LegacyRegression.test_daily_report_is_identical_before_and_after_migration) ... ok
+test_init_creates_v2_and_migrate_refuses_empty_ledger (tests.test_regression.LegacyRegression.test_init_creates_v2_and_migrate_refuses_empty_ledger) ... ok
+test_legacy_import_settlement_still_appends_rows (tests.test_regression.LegacyRegression.test_legacy_import_settlement_still_appends_rows) ... ok
+test_legacy_refund_row_is_still_written_and_then_migrates (tests.test_regression.LegacyRegression.test_legacy_refund_row_is_still_written_and_then_migrates) ... ok
+
+----------------------------------------------------------------------
+Ran 5 tests in 3.044s
+
+OK
+
+WORKSPACE PASS groups=3/3 tests=28 reward=1 seconds=10.67

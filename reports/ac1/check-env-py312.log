@@ -1,0 +1,5 @@
+Python 3.12.10 sqlite 3.49.1 | interpreter D:/Python312/python.exe
+exit=0
+components instruction=true environment=true solution=true verifier=true
+cold_starts=3 identical=true seed_sha256=926bf728e75ddfba79127c79749deebc68d19424a3ba7afffed0c61447840671 rows=330
+HARBOR_BUNDLE PASS components=4 cold_starts=3 identical=true

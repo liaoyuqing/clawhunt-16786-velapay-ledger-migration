@@ -1,0 +1,8 @@
+Trial run-1 workspace prepared at 2026-12-25T14:08:45Z (UTC).
+Only instruction.md and the contents of environment/ were copied; see initial-tree-sha256.json.
+No agent ever ran in this directory: the delivery agent's tools.subagent call at 2026-12-25T14:08:54Z was rejected by the runtime with:
+  subagent depth 2 exceeds maxDepth 1
+The runtime exposes subagent capacity (2/11) and model route opencode1010/deepseek-v4.1-flash, but a depth-1 agent cannot spawn a depth-2 child.
+Escalated to lead to spawn the trial from the root tree. If lead cannot do so, this delivery has no valid model-trial round.
+
+ADDENDUM 2026-12-25T14:09:36Z: lead spawned trial-16786-run1 from the root context in this same directory (provider opencode1010, model deepseek-v4.1-flash). It ran to completion; the candidate worklog ends 14:27:16Z. See reports/trials/rounds/round-1.json and reports/trials/run-1/metadata.json. The original failed spawn record above is kept for audit history.

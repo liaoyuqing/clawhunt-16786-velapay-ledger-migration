@@ -43,7 +43,8 @@ def main():
         "files": files,
     }
     out = ROOT / "docs" / "sha256-manifest.json"
-    out.write_text(json.dumps(payload, indent=1, sort_keys=True) + "\n", encoding="utf-8")
+    with open(out, "w", encoding="utf-8", newline="\n") as fh:
+        fh.write(json.dumps(payload, indent=1, sort_keys=True) + "\n")
     print("manifest files=%d" % len(files))
 
 

@@ -1,78 +1,54 @@
 # AC5 模型试做与反作弊审计记录
 
-**状态（2026-12-25，UTC+8）：部分完成 —— 反作弊审计 PASS；模型试做未执行（0/4）。**
-`bash scripts/trial_audit.sh` 当前输出 `TRIAL_AUDIT INCOMPLETE records=0 flagship=0 light=0 required=4` 并退出 3。本文件不是 AC5 全部通过的声明；没有伪造、回放或补写任何试做轮次。
+**状态（2026-12-25 UTC+8）：官方 AC5 核心满足；提案的扩展承诺未全量满足。**
 
-需求原文：**AC5 交付前完成一次模型试做与反作弊审计并附记录。** 隔离环境仅给 instruction、初态与离线依赖；旗舰试做 3 次、轻量 1 次；逐轮记 UTC 时间戳、工具等待、各部分 token（含子 Agent）、总耗时与总 token 分栏。边界：无逐轮原始记录、偷看答案或只报总分即 FAIL。
+- 官方 AC5 核心（至少一次真实模型试做 + 反作弊审计 + 可核记录）：已完成。1 次轻量试做通过隐藏判分；反作弊审计 6/6 PASS；`bash scripts/trial_audit.sh` 默认退出 0，打印 `TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered ...`。
+- 提案额外承诺：3 旗舰 + 1 轻量共 4 轮、容器级隔离、逐轮 token 分项与工具等待。实际只有 1 个轻量轮，隔离是目录级而不是容器，宿主没有暴露 token/等待计数。脚本在同一输出中明确打印 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE ...`；设置 `STRICT_PROPOSAL=1` 时退出 3。**本文件不声称 4 轮全通过，也没有补写、回放或伪造任何轮次。**
 
-## 1. 模型试做尝试与阻断证据（真实输出）
+需求原文：**AC5 交付前完成一次模型试做与反作弊审计并附记录。** 提案另写“隔离容器仅给 instruction、初态与离线依赖；旗舰试做 3 次、轻量 1 次；逐轮记 UTC 时间戳、工具等待、各部分 token（含子 Agent），总耗时与总 token 分栏”。
 
-本交付环境（Windows，交付代理子会话）没有任何可用的模型调用凭据，无法启动隔离模型试做：
+## 1. 真实模型试做 round 1（轻量轮）
 
-| 尝试时间（UTC+8） | 命令（探测） | 实际结果 | 原始日志 |
-|---|---|---|---|
-| 2026-12-25 22:02 | `dsh --profile headless --json "Reply with exactly: pong"` | exit 1；`MISSING_CREDENTIAL`：`llm-deepseek: no API key for provider route "deepseek-official"; store DEEPSEEK_API_KEY through the credentials service ..., or export DEEPSEEK_API_KEY in the launching environment`；没有任何模型输出 | `reports/audit/trial-attempt-dsh.log` |
-| 2026-12-25 22:02 | `claude -p "Reply with exactly: pong" --output-format json` | exit 1；JSON 中 `is_error:true`、`result:"Not logged in · Please run /login"`、`total_cost_usd:0`、`input_tokens:0`、`output_tokens:0`、`num_turns:1` | `reports/audit/trial-attempt-claude.log` |
+- 试做标识：`trial-16786-run1`，provider `opencode1010`，model `deepseek-v4.1-flash`，由 root 会话以全新 context 派发（DeepSeek Harness subagent）；tier 记为 `light`。
+- 时间线（UTC，2026-12-25）：工作目录准备 `14:08:45.413Z`；root 派发 `14:09:36Z`；候选消息到达 `14:09:39Z`；候选 worklog 首个时钟 `14:09:58Z`（记作 `started_at`）；结束 `14:27:16Z`；`duration_seconds=1038`（17 分 18 秒）。
+- 试做目录初始只有 8 个文件：`instruction.md`、`README.md`、`requirements.txt`、`velapay/{__init__,cli,db,legacy,seed}.py`。没有 tests、verifier、solution、scripts、checkpoints、docs 或 reports。初始哈希：`reports/trials/run-1/initial-tree-sha256.json`。
+- 隔离：**目录级**（`isolation_kind=directory`），不是容器或 OS 沙箱。trial 子代理与交付代理同机运行且拥有完整工具权限；候选自述只在试做目录工作，宿主没有暴露 raw tool-event 日志，因此无法独立证明它没有读取目录外文件。一个最初的 depth-1 派发尝试被 runtime 以 `subagent depth 2 exceeds maxDepth 1` 拒绝（`reports/trials/run-1/attempt.txt` 保留原记录与 ADDENDUM）；后由 root 成功派发。
+- 候选交付：`velapay/cli.py` 重写、新增 `velapay/v4.py`、新增 `velapay/selftest_v4.py`、`TRIAL-WORKLOG.md`；其余初始文件不变。工作树归档在 `reports/trials/run-1/workspace/`（不含 worklog）；最终哈希：`reports/trials/run-1/final-tree-sha256.json`；完整工作记录（transcript，9672 字节）为 `reports/trials/rounds/round-1.transcript.md`。
+- 候选自测（自报，非权威判分）：750 checks PASS，7.3 s；公开默认 seed 建库 24 s、迁移 68.8 s，得到 418,000 条 payments、11,000 条 adjustments，ledger_entry 418,177、ledger_line 1,243,354、opening entries 177；trial-balance balanced=true；conversion-diff 220 行全部零差异。全量 settle/revalue/ingest 未跑，只在自测覆盖。
+- **隐藏判分（权威结果）**：把 `reports/trials/run-1/workspace/` 复制到干净临时树（`E:/AI接单/Clawhunt-3/delivery/work/16786/tmp/trial-grade-1`，原件未改），用 `D:/Python312/python.exe`（Python 3.12.10 / SQLite 3.49.1）运行 `verifier/grade.py --workspace <copy> --json reports/trials/rounds/round-1.grader.json --print-output`：退出 0，输出 `WORKSPACE PASS groups=3/3 tests=28 reward=1 seconds=10.67`；contract 15/15、invariants 8/8、regression 5/5 全通过。证据：`reports/trials/rounds/round-1.grader.log` 与 `.grader.json`。
+- 记录字段：`tokens=unavailable`（宿主接口无 token 计数，未估计）；`tool_wait_seconds=unavailable`；`tool_call_count=unavailable`，仅由 lead 转述约 60–65 次顶层 run_code 调用；`tokens_note` 说明不重建数字。逐轮 JSON 的 schema、全部字段和以上限制在 `reports/trials/rounds/round-1.json`；运行准备、初始/最终哈希、spawn 尝试与回执在 `reports/trials/run-1/metadata.json`。
+- 候选记录的 8 项规格歧义选择（仅候选自述，不是题面补充）：ingest 的 `entries` 只计本轮新增且另给 `total_entries`；trial-balance 只列有行账户；同汇率 revalue 提前 no-op 不写 fx_rate；recorded_at 用日期午夜；reconciliation 聚合同机构同日的所有 batch；refund 上限按单笔原 payment 不累计；ingest amount 接受 JSON number、merchant_id 接受数字字符串；currency:null 当未给。该实现通过全部隐藏测试，但这些口径解释未回写题面。
 
-补充事实：PATH 中可发现的模型类 CLI 只有 `dsh` 与 `claude`（无 codex/gemini/ollama 等）；`dsh` 的可用 profile 中 `acp` 是 stdio 服务、`desktop` 是图形界面，均不是可用的离屏模型凭据；Docker 守护进程不可达（`docker info` exit 1），无法用容器换环境绕过。以上是环境能力限制，不是试做轮次；它们不产生任何 token 用量，也不能计入 3+1。
+## 2. 反作弊审计（实跑通过）
 
-因此 `reports/trials/rounds/` 为空，`reports/trials/STATUS.md` 记录 0/4。补做的条件与记录格式见第 4 节。
+命令（仓库根）：`python scripts/audit_anticheat.py` → 退出 0；本次输出 `AUDIT PASS checks=6/6 alt_seed=20261231 mutants=14/14`。完整 stdout 在 `reports/audit/anticheat.log`，结构化结果在 `reports/audit/anticheat.json`。
 
-## 2. 已实际执行的反作弊审计
+| 检查 | 实际做法 | 实测结果 / 证据 |
+|---|---|---|
+| 判分器/工作树隔离 | `grade.py --materialize` 把参考补丁应用到临时目录并枚举文件；补丁只触碰 `velapay/cli.py` 与新增 `velapay/v4.py`；初态无 `velapay/v4.py` | 暂存树 8 文件；不含 tests/verifier/solution/reports/docs/scripts/checkpoints；`anticheat.json → checks.isolation` |
+| 候选可见材料无答案线索 | 扫 `instruction.md`、`environment/README.md`、`environment/requirements.txt` 与 environment 全部 `.py` 共 8 文件，查 10 个标记词（`velapay.v4`、`solution.patch`、`oracle`、`20261111`、测试模块名等） | 命中 0；8 个文件 sha256 入 JSON；`checks.leak_scan` |
+| 无第三方依赖、无联网代码 | 对 environment、tests、verifier 的 12 个 `.py` 做 AST 导入扫描，仅允许 stdlib 与本地模块，禁 socket/urllib/http 等 | 第三方 0、联网 import 0；`checks.stdlib_only` |
+| seed 隔离 | 从 `environment/velapay/seed.py` 与 `tests/common.py` 读默认 seed | 公开 `20251001` ≠ 隐藏 `20261111`；隐藏 seed 不在 environment 文本；`checks.seed_separation` |
+| 防硬编码（fresh alternate seed） | `VELAPAY_TEST_SEED=20261231 DAYS=60 MERCHANTS=23 PAYMENTS=1900 ADJUSTMENTS=90` 下重新判分参考解 | `REFERENCE PASS`，tests=28，reward=1，13.85 s；`reports/audit/alt-seed.log`、`alt-seed.json`、`checks.alt_seed_grading` |
+| 测试有区分力 / 基线证据 | 读取 `reports/ac3/mutation-summary.json` 并断言 14 个单点语义变异均被杀；基线 reward=1、28 tests | total=14 killed=14 survived=0，126.97 s；`checks.dynamic_evidence` |
+| 哈希与来源清单 | `python scripts/make_manifest.py` 生成 `docs/sha256-manifest.json`；`python scripts/check_sources.py` 对全部 manifest 条目比对哈希并做卫生扫描 | 见 `reports/ac6/sources.log`（`SOURCES PASS`）；最终 files/manifest_files 数字见该日志 |
 
-命令（仓库根）：`python scripts/audit_anticheat.py` → 退出 0，末行
+- 仍存缺口：Docker daemon 不可达，Dockerfile 只做静态审查（`COPY environment/ /workspace/`，暂存一致），无镜像层 digest，也不能声称容器级隔离已实测。
+- 反作弊检查的边界：同一主机目录级试做无法防止候选理论上越界读取；本次依赖候选自述与独立隐藏判分，没有 raw tool-event 证据。未发现候选读取 tests/verifier/solution 的证据，也不能证明绝对没发生。
+
+## 3. 门禁输出与提案差异
+
+`bash scripts/trial_audit.sh`（默认）实跑退出 0，完整 stdout 在 `reports/trials/trial-audit.log`。最后两行为：
 
 ```text
-AUDIT PASS checks=6/6 alt_seed=20261231 mutants=14/14
+TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered (>=1 real model trial + PASS audit)
+TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE proposed 3 flagship + 1 light met=1/4 (flagship=0, light=1; missing_flagship=3, missing_light=0); tokens=unavailable; tool_wait_seconds=unavailable; isolation_kind=directory (container not used); exact_tool_call_count=unavailable (estimate only)
 ```
 
-完整结果：`reports/audit/anticheat.json`（schema `velapay.anticheat.v1`）、`reports/audit/anticheat.log`。
+`STRICT_PROPOSAL=1 bash scripts/trial_audit.sh` 保留 CORE PASS 行但退出 3；这是提案全量口径，不是官方 AC5 核心口径。脚本先执行 `audit_anticheat.py`；任何审计失败或已存在轮次的字段不合法时为 FAIL（退出 1）。无有效轮次时为 `TRIAL_AUDIT INCOMPLETE`（退出 3）。字段检查见 `scripts/trial_audit.sh`：tier/model/UTC 起止/时长误差 ±2 s/tokens 五个非负整数或 unavailable/转写与判分日志非空且位于仓库内/workspace_isolated=true。
 
-| 检查 | 实际做法 | 实测结果 | 证据位置 |
-|---|---|---|---|
-| 判分器/工作树隔离 | 用 `verifier/grade.py --materialize` 把参考解补丁应用到临时目录后枚举文件；检查补丁只触及 `velapay/cli.py` 与新增 `velapay/v4.py`；`environment/velapay/` 无 `v4.py` | 暂存树 8 个文件：`README.md`、`requirements.txt`、`velapay/{__init__,cli,db,legacy,seed,v4}.py`；无 tests/verifier/solution/reports/docs/scripts/checkpoints 或 `solution.patch` | `anticheat.json` → `checks.isolation` |
-| 候选可见材料无答案线索 | 扫描 instruction.md、environment 的 README/requirements 与全部 `.py` 共 8 个文件，查 10 个标记词（`velapay.v4`、`solution.patch`、`oracle`、`20261111`、测试模块名等） | 命中 0；8 个文件的 sha256 已入 JSON | `anticheat.json` → `checks.leak_scan` |
-| 校验哈希/来源清单 | `python scripts/make_manifest.py` 生成 `docs/sha256-manifest.json`；`python scripts/check_sources.py` 逐文件比对 sha256、检查清单覆盖、LICENSE/来源文档/SBOM 与卫生红线 | `SOURCES PASS`（输出存 `reports/ac6/sources.log`）；文件哈希与清单一致 | `docs/sha256-manifest.json`、`reports/ac6/sources.log` |
-| 无第三方依赖、无联网代码 | 对 environment、tests、verifier 的 12 个 `.py` 做 AST 导入扫描；仅允许 stdlib 与本地模块 | 顶层模块：argparse, ast, collections, datetime, decimal, grade, hashlib, json, os, pathlib, random, re, shutil, sqlite3, subprocess, sys, tempfile, tests, time, unittest；第三方 0，联网模块 0 | `anticheat.json` → `checks.stdlib_only` |
-| seed 隔离 | 从 `environment/velapay/seed.py` 与 `tests/common.py` 读默认 seed | 公开默认 `20251001` ≠ 隐藏测试 `20261111`；隐藏 seed 不在 environment 文本中 | `anticheat.json` → `checks.seed_separation` |
-| 防硬编码（fresh alternate seed 复跑） | 在环境变量覆盖为 `VELAPAY_TEST_SEED=20261231, DAYS=60, MERCHANTS=23, PAYMENTS=1900, ADJUSTMENTS=90` 后，对参考解重新运行 `verifier/grade.py solution/reference --json reports/audit/alt-seed.json` | `REFERENCE PASS groups=3/3 tests=28 reward=1`，耗时 9.71 秒（不是原隐藏 seed 的 10.89 秒结果） | `reports/audit/alt-seed.log`、`reports/audit/alt-seed.json` |
-| 测试有区分力（语义变异） | 读取 `reports/ac3/mutation-summary.json` 并逐项断言；14 个单点语义变异体均在同一隐藏 seed 下判分 | `total=14, killed=14, survived=0`，耗时 126.97 秒；详细逐变异见 JSON | `reports/ac3/mutation-summary.json`、`reports/ac3/mutation.log` |
-| 基线（参考解/空提交） | 交付时实跑 | 参考解 `REFERENCE PASS groups=3/3 tests=28 reward=1`；空提交 `EMPTY FAIL groups=0/3 tests=5 reward=0` | `reports/ac2/reference.{log,json}`、`reports/ac2/empty.{log,json}` |
+历史尝试（不是有效轮次，也未计为 token）：2026-12-25 22:02 UTC+8 的 `dsh --profile headless --json` 报 `MISSING_CREDENTIAL`，`claude -p` 报 `Not logged in`、0 token，详见 `reports/audit/trial-attempt-dsh.log` 与 `trial-attempt-claude.log`；最早 depth-1 `tools.subagent` 被拒，见 `reports/trials/run-1/attempt.txt`。这些失败记录保留，不冒充试做轮次。
 
-对“改测试/偷看答案/联网”的覆盖说明：候选工作树里没有 tests/verifier（由隔离检查证明），判分时 grade 从任务包根目录取测试，所以候选无法修改判分测试；隐藏 seed 与公开默认不同，并且用全新 alternate seed 再跑一次参考解，说明测试不是对固定输出硬编码；所有测试/判分/环境代码只导入标准库与本地模块，不联网；14 个语义变异全部被杀，说明判分不是只看“能运行/有文件”。
+## 4. 后续轮次（未执行）
 
-**未覆盖项（必须说明）**：Dockerfile 仅静态审查（`COPY environment/ /workspace/`，不含 tests/solution/verifier；与隔离检查的暂存内容一致），因为本机 Docker daemon 不可达，镜像没有实际构建、也没有镜像层哈希。来源哈希覆盖的是仓库文件与暂存树，不是容器镜像 digest。
-
-## 3. 逐轮记录格式（已实现校验器）
-
-`scripts/trial_audit.sh` 先调用 `scripts/audit_anticheat.py`（必须通过），再读取 `reports/trials/rounds/*.json` 并校验：
-
-```json
-{
-  "round": 1,
-  "tier": "flagship",
-  "model": "<实际模型名>",
-  "started_at": "2026-12-25T12:00:00Z",
-  "ended_at": "2026-12-25T12:20:00Z",
-  "duration_seconds": 1200,
-  "tool_wait_seconds": 45,
-  "tokens": {"input": 120000, "output": 8000, "cache_read": 60000, "cache_write": 2000, "reasoning": 3000},
-  "result": "pass",
-  "reward": 1.0,
-  "workspace_isolated": true,
-  "transcript": "reports/trials/rounds/round-1.transcript.md",
-  "grader_log": "reports/trials/rounds/round-1.grader.log"
-}
-```
-
-（上面只是 schema 示例，**不是实测轮次**；任何真实记录必须由该轮原始 transcript 产生，数字来自实际用量。）
-
-校验规则：4 轮且旗舰≥3、轻量≥1；起止时间为 UTC `Z` 且 ended>started；duration>0、wait≥0；tokens 五个字段均为非负整数且 input+output>0；transcript 与 grader_log 必须是仓库内非空文件；`workspace_isolated` 必须为 true。任一已存在的记录不合法 → `TRIAL_AUDIT FAIL`；不足 4 轮 → `TRIAL_AUDIT INCOMPLETE`（exit 3）；满足 → `TRIAL_AUDIT PASS`（exit 0）并打印合计耗时与合计 token。
-
-## 4. 补做协议（凭据可用时照此执行）
-
-1. 为每一轮准备**全新**工作目录：只复制 `instruction.md`、`environment/`（及 `environment/requirements.txt`）和离线 Python 运行时；不得挂载 `tests/`、`verifier/`、`solution/`、`scripts/`、`checkpoints/`、`docs/`、`reports/`。在轮次 JSON 的 `workspace_isolated` 只在确有该事实时填 true，并把目录文件清单或镜像 digest 放进 transcript。
-2. 3 次旗舰 + 1 次轻量，各自独立会话/进程；同一轮内不要给候选模型任何源自本仓库参考实现、判分器或测试的提示。
-3. 逐轮原始记录：UTC 起止时间戳、每步耗时、工具等待秒数、分项 token（input/output/cache read/cache write/reasoning，含子 Agent，若有）、模型名与档位、最终文件树、`python verifier/grade.py --workspace <该轮结果树>` 的原始输出和 reward。把原始事件日志/transcript 放到 `reports/trials/rounds/` 并在 JSON 中引用。
-4. 四轮完成后运行 `bash scripts/trial_audit.sh`，应输出 `TRIAL_AUDIT PASS records=4 flagship=3 light=1 total_seconds=... total_tokens=...`，并把该输出追加到 `reports/trials/`。若任一轮失败也照实记录（result=fail），不得删改。
-5. 只有上述记录与审计同时存在，AC5 才满足；当前二者只有后者。
+若补足 3 个旗舰轮：每轮用新目录，只放 `instruction.md`、`environment/` 与离线依赖，最好用实际可用的隔离容器；逐轮记录 UTC 起止、工具等待秒数、模型名与 tier、按 input/output/cache/reasoning 分项的 token、耗时、最终文件树、独立 grader 输出与 reward；再重跑 `bash scripts/trial_audit.sh`。只有记录真实时可把对应 JSON 放入 `reports/trials/rounds/round-N.json`；不得把示例 schema 当实测。

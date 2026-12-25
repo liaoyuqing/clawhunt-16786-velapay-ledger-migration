@@ -1,0 +1,14 @@
+{
+ "schema": "velapay.trial.inputs.v1",
+ "created_at": "2026-12-25T14:08:45.413Z",
+ "files": {
+  "README.md": "b642fe899183474a33fb867e6459a795b48f0f21c2847a36dadf85b991ae2a54",
+  "instruction.md": "35b65596fc8648521a75da4618deef2a051e12defe51ae526ffc60b0e4d28e08",
+  "requirements.txt": "3977cb9fe11883cf10f9cce4a1b6cc2575957d00d26a58f7466ad6133b0c3670",
+  "velapay/__init__.py": "96c749925cbf26ec617c7db5c9fb886e6a7dcd8d0681176ddc698fe41ae49e71",
+  "velapay/cli.py": "f98441a98ccfb19d81ee30b3068a3a7a91f4771b8aaefa61976918e41cf84e11",
+  "velapay/db.py": "325321a156920983ba8086845820a9fc5b12566d06245a5ec6a911b17c7da371",
+  "velapay/legacy.py": "bc4b408133d6df05e1f5ca23978f52f1a90a48c44784f013ab9479501a6a68a2",
+  "velapay/seed.py": "4089a4a96880b5cfe770594b304f31832ff18ee36f15071471449a8e2a19a84f"
+ }
+}

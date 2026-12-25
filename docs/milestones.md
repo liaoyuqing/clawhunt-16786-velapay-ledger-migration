@@ -55,23 +55,24 @@ bash checkpoints/run_all.sh --initial
 - `m6` 调用 `verifier/grade.py --workspace <tree>` 跑完整隐藏 seed 三组测试（约 11 秒）。
 - `m7` 检查交付文档/日志/变异汇总 14/14，并在该树上真实执行一次 migrate。
 - 原始日志：`reports/ac4/checkpoints-reference.log`、`reports/ac4/checkpoints-initial.log`。
-
 ## 4. 实测结果（本机，2026-12-25 UTC+8）
 
 - 参考树：见 `reports/ac4/checkpoints-reference.log` — 8/8 PASS（`CHECKPOINTS PASS 8/8`）。
 - 初始态：见 `reports/ac4/checkpoints-initial.log` — 仅 M0 PASS，M1–M7 FAIL（1/8）。
 - M6 的完整判分实测：REFERENCE PASS groups=3/3 tests=28 reward=1；EMPTY FAIL groups=0/3 tests=5 reward=0（`reports/ac2/`）。
+- AC5 试做（round 1，light）：隐藏判分 `WORKSPACE PASS groups=3/3 tests=28 reward=1 seconds=10.67`（`reports/trials/rounds/round-1.grader.log`）；`bash scripts/trial_audit.sh` 输出 `TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered` 与 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE ...`，默认 exit 0。提案的 3 旗舰+1 轻量并未全量完成，见 `docs/trial-audit.md`。
 
-## 5. 时间、等待与 token 记录（交付过程）
+## 5. 时间、等待与 token 记录（交付过程与模型试做）
 
-交付代理的墙钟时间取自工具调用时间戳（UTC+8，2026-12-25）；宿主未暴露逐轮 token 计数，因此不编造数字。
+交付代理的墙钟时间取自工具调用时间戳（UTC+8，2026-12-25）；宿主未暴露逐轮 token 计数，因此不编造数字。模型试做 round 1 的精确 UTC 时间戳与字段见 `reports/trials/rounds/round-1.json`。
 
-| 阶段 | 开始–结束（UTC+8） | 约耗时 | 说明 |
+| 阶段 | 开始–结束 | 约耗时 | 说明 |
 |---|---|---|---|
-| M0 口径/基线、种子与 v2 基线 | 21:19–21:32 | 约 13 分钟 | 读 skill/04/需求/提案，搭建初态、种子与 v2 CLI |
-| M1/M2/M3/M4 参考解与三组测试 | 21:32–21:47 | 约 15 分钟 | v4 实现、28 个测试从红到绿、修正日切/期初/费用与结算口径 |
-| M6 判分器、补丁 | 21:46–21:47 | 约 2 分钟 | grade.py（含自写 unified-diff applier）、solution.patch、REFERENCE/EMPTY 实跑 |
-| M7 文档/变异/检查点/审计 | 21:47–22:05（预计） | 约 18 分钟 | 14 变异、检查点、清单、试做受阻记录；精确实测时间见各报告文件 |
-| AC5 模型试做（旗舰 3 + 轻量 1） | 未执行 | — | 环境无模型凭据（见 `docs/trial-audit.md`）；不虚报 |
+| M0 口径/基线、种子与 v2 基线 | 12-25 21:19–21:32（UTC+8） | 约 13 分钟 | 读 skill/04/需求/提案，搭建初态、种子与 v2 CLI |
+| M1/M2/M3/M4 参考解与三组测试 | 12-25 21:32–21:47（UTC+8） | 约 15 分钟 | v4 实现、28 个测试从红到绿、修正日切/期初/费用与结算口径 |
+| M6 判分器、补丁 | 12-25 21:46–21:47（UTC+8） | 约 2 分钟 | grade.py（含自写 unified-diff applier）、solution.patch、REFERENCE/EMPTY 实跑 |
+| M7 文档/变异/检查点/首次审计 | 12-25 21:47–22:05（UTC+8） | 约 18 分钟 | 14 变异、检查点、清单、审计；精确实测时间见各报告文件 |
+| AC5 round 1：light 模型试做 | 12-25 14:09:58Z–14:27:16Z（UTC） | 1038 秒 | 模型 deepseek-v4.1-flash（opencode1010）；UTC 起止见 round-1.json |
+| AC5 round 1：隐藏判分与归档 | 12-25 22:28–22:35（UTC+8） | 约 7 分钟 | Python 3.12.10 在干净副本判分 10.67 s；归档与同步 trial-audit.log |
 
-Token：交付代理的宿主接口没有提供 token 用量字段；`reports/ac3/mutation-summary.json` 记录每个变异的墙钟秒数，`reports/ac2/*.json` 记录每组测试秒数。试做 token 记录在试做真正执行后由 `reports/trials/` 记录（当前为空）。
+Token：交付代理宿主接口没有提供 token 用量字段；round 1 的 `tokens`、`tool_wait_seconds`、精确 `tool_call_count` 也均由宿主记作 `unavailable`。唯一工具使用估计来自 lead 转述的约 60–65 次顶层 run_code 调用，不作为精确计数。`reports/ac3/mutation-summary.json` 记录每个变异的墙钟秒数，`reports/ac2/*.json` 记录每组测试秒数。试做成本无法给出。

@@ -32,7 +32,7 @@
 
 ## 3. 复现命令（在仓库根执行）
 
-运行环境：CPython 3.11.9（Python 3.9+ 语法）、SQLite 3.45.1；不需要 pip 安装任何包。Windows 下 `.sh` 用 Git Bash（本机为 `E:\Git\bin\bash.exe`；系统 PATH 上的 `bash` 占位没有发行版，会报找不到 `/bin/bash`）。Dockerfile 用 `python:3.12-slim`，本机 Docker daemon 不可达，未实建构镜像（见已知缺口）。
+运行环境：CPython 3.11.9 / SQLite 3.45.1 实跑；另用 CPython 3.12.10 / SQLite 3.49.1 复跑 `check_env` 与参考解，均通过（见第 4 节）。不需要 pip 安装任何包。Windows 下 `.sh` 用 Git Bash（本机为 `E:\Git\bin\bash.exe`；系统 PATH 上的 `bash` 入口不能启动发行版，会报找不到 `/bin/bash`）。Dockerfile 用 `python:3.12-slim`，本机 Docker daemon 不可达，未实建构镜像（见已知缺口）。
 
 ```bash
 # AC1 环境与四组件、三次冷启动确定性
@@ -47,9 +47,9 @@ bash checkpoints/run_all.sh
 bash checkpoints/run_all.sh --initial
 # AC6 哈希清单与来源/卫生检查
 python scripts/make_manifest.py && python scripts/check_sources.py
-# 反作弊审计（约 10 秒，含 fresh alternate seed 判分）
+# 反作弊审计（含 fresh alternate seed 判分，约 14 秒）
 python scripts/audit_anticheat.py
-# AC5 门禁：当前会输出 TRIAL_AUDIT INCOMPLETE 并退出 3
+# AC5 门禁：默认 CORE PASS（exit 0）并显式打印提案缺口；STRICT_PROPOSAL=1 时 exit 3
 bash scripts/trial_audit.sh
 ```
 
@@ -57,14 +57,14 @@ bash scripts/trial_audit.sh
 
 | AC | 要求 | 实测结果 | 证据 |
 |---|---|---|---|
-| AC1 | 任务说明 + 可稳定复现环境 + 参考解 + 判分测试 | PASS：`HARBOR_BUNDLE PASS components=4 cold_starts=3 identical=true`，seed sha256 `b577…fe3c`，330 行快照；题面 14,595 字符 | `reports/ac1/check-env.log` |
-| AC2 | 参考解通过、空提交不通过 | PASS：`REFERENCE PASS groups=3/3 tests=28 reward=1`（10.89 s）；`EMPTY FAIL groups=0/3 tests=5 reward=0`（2.85 s） | `reports/ac2/` |
+| AC1 | 任务说明 + 可稳定复现环境 + 参考解 + 判分测试 | PASS：3.11.9 下 `HARBOR_BUNDLE PASS components=4 cold_starts=3 identical=true`，seed sha256 `b577…fe3c`，330 行快照；3.12.10 下同样 PASS，seed sha256 `926b…0671`，rows=330。题面 14,595 字符 | `reports/ac1/check-env.log`、`check-env-py312.log` |
+| AC2 | 参考解通过、空提交不通过 | PASS：3.11.9 下 `REFERENCE PASS groups=3/3 tests=28 reward=1`（10.89 s）；`EMPTY FAIL groups=0/3 tests=5 reward=0`（2.85 s）；3.12.10 复跑参考解也 28/28、reward=1（8.42 s） | `reports/ac2/` |
 | AC3 | 变异测试验证 | PASS：14/14 单点语义变异被杀，0 存活，126.97 s，逐变异记录 | `reports/ac3/mutation-summary.json` |
-| AC4 | 里程碑 + 依赖图 + 每里程碑检查点 | PASS：参考树 8/8；初态 1/8（仅 M0）；每个检查点独立临时库/独立进程、缺前置即 FAIL 而非 SKIP | `docs/milestones.md`、`docs/dependency-graph.svg`、`reports/ac4/` |
-| AC5 | 模型试做（旗舰 3 + 轻量 1）与反作弊审计 | **部分**：反作弊审计 6/6 通过（含 alternate seed、14/14 变异证据）；模型试做 0/4，本环境无模型凭据，`TRIAL_AUDIT INCOMPLETE` exit 3。不伪造记录 | `docs/trial-audit.md`、`reports/audit/`、`reports/trials/` |
+| AC4 | 里程碑 + 依赖图 + 每里程碑检查点 | PASS：参考树 8/8；初态 1/8（仅 M0）；每个检查点独立临时库/独立进程、缺前置即 FAIL 而非 SKIP | `docs/milestones.md`、`docs/dependency-graph.svg`、`reports/ac4/`、`reports/checkpoints/` |
+| AC5 | 官方核心：一次模型试做 + 反作弊审计；提案另写 3 旗舰+1 轻量、容器隔离、token 分栏 | **官方核心覆盖 / 提案未全量**：1 次真实轻量试做（deepseek-v4.1-flash，1038 s）经隐藏判分 `WORKSPACE PASS groups=3/3 tests=28 reward=1`；反作弊审计 6/6 PASS；`TRIAL_AUDIT CORE PASS records=1 flagship=0 light=1 official_ac5=covered`（exit 0）。提案缺 3 旗舰轮、容器隔离（实际目录级）、tokens/tool_wait 分项（unavailable）；脚本显式打印 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 时 exit 3 | `docs/trial-audit.md`、`reports/audit/`、`reports/trials/` |
 | AC6 | 来源与授权说明 | PASS：`SOURCES PASS`；Apache-2.0 LICENSE、NOTICE、THIRD_PARTY、provenance、CycloneDX SBOM、sha256 清单、卫生扫描 | `reports/ac6/`、`docs/provenance.md`、`docs/sbom.cdx.json` |
 
-详细复现入口、操作、预期/实测值、每条 AC 的归属、已知缺口在交付级 `REVIEW.md`（本仓库之外的同单工作目录）与 `docs/trial-audit.md` 中逐条列出。
+两种解释器的数据内容一致，但公开 seed 的 SQLite dump 哈希不同（`b577…` 对 `926b…`）：Python 3.12 的 `sum()` 浮点补偿求和改变了 v2 结算 REAL 列尾数（例如 182.05 对 182.04999999999998）。同一解释器内三次冷启完全一致，两版本参考解均 28/28；这不是跨版本字节级可复现性声明。详细复现入口、操作、预期/实测值、每条 AC 的归属、已知缺口见交付级 `REVIEW.md`（同单工作目录）与 `docs/trial-audit.md`。
 
 ## 5. 许可、来源与改动
 
@@ -72,7 +72,8 @@ bash scripts/trial_audit.sh
 
 ## 6. 已知缺口（如实记录）
 
-1. **AC5 模型试做未执行**：环境没有可用模型凭据（DSH headless 报 `MISSING_CREDENTIAL`；Claude CLI 报 `Not logged in`，0 token）。反作弊审计已实跑通过，但 AC5 要求的 3 旗舰 + 1 轻量逐轮原始记录为空，`scripts/trial_audit.sh` 返回 3。补做协议与记录 schema 见 `docs/trial-audit.md`。
-2. **Docker 镜像未实构**：daemon 不可达；`check_env` 验证的是本机 CPython 3.11.9/SQLite 3.45.1 上的确定性复现与容器内容级别的暂存隔离，未产出镜像 digest。
-3. **投标措辞偏差**：提案列过 pytest/mutmut 作为工具候选，最终实现未使用它们（改用 stdlib）。这是工具替换，不改变交付物或验收数字。
-4. 投标 AC4 写的“缺前置 SKIP(3)”最终实现为缺前置即 FAIL；每个检查点独立重建前置并真实执行，见 `docs/milestones.md` 第 2 节注。
+1. **AC5 提案扩展未全量达成，官方核心已覆盖**：只完成 1 个真实轻量轮（`deepseek-v4.1-flash`，UTC 2026-12-25 14:09:58Z–14:27:16Z，1038 s），另 3 个提案旗舰轮未执行；无 token 计数（unavailable）、无工具等待秒数（unavailable）；隔离是目录级（同机完整工具权限）而非容器，候选自述未越界但无 raw tool-event 可独立证明。`trial_audit.sh` 默认输出 CORE PASS 并同时输出 `TRIAL_AUDIT PROPOSAL GAP/INCOMPLETE`，`STRICT_PROPOSAL=1` 返回 3。早先 DSH/Claude 凭据失败与 depth-1 派发失败记录保留在 `reports/audit/`、`reports/trials/run-1/attempt.txt`。
+2. **Docker 镜像未实构**：daemon 不可达；`check_env` 验证的是宿主 CPython 3.11.9/SQLite 3.45.1 与 3.12.10/SQLite 3.49.1 上的确定性复现和材料化树隔离，未产出镜像 digest，也没有容器级试做。
+3. **投标措辞偏差**：提案列过 pytest/mutmut 作为工具候选，最终实现未使用它们（改用 stdlib）；这是工具替换，不改变交付物或验收数字。
+4. **AC4 检查点差异**：投标写“缺前置 SKIP(3)”，最终实现为缺前置即 FAIL；每个检查点独立重建前置并真实执行，见 `docs/milestones.md` 第 2 节注。
+5. **跨解释器 seed dump 哈希不同**：3.11.9 为 `b577…fe3c`，3.12.10 为 `926b…0671`，原因是 v2 REAL 结算列浮点求和尾数；两版本各自冷启一致、参考解 28/28，未声称跨版本字节级一致。

@@ -9,7 +9,7 @@
    "payments": 1900,
    "result_json": "reports/audit/alt-seed.json",
    "reward": 1.0,
-   "seconds": 10.55,
+   "seconds": 13.85,
    "seed": "20261231",
    "tests": 28
   },
@@ -115,5 +115,5 @@
  "order": 16786,
  "passed": true,
  "schema": "velapay.anticheat.v1",
- "utc": "2026-12-25T14:06:18Z"
+ "utc": "2026-12-25T14:35:30Z"
 }
